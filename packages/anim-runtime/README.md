@@ -13,4 +13,4 @@ Shared visualization and step-player runtime for Linear Pad algorithm plugins an
 | `@linearbits/runtime/viz` | Reusable array, pointer, tree, graph, and matrix visualization primitives |
 | `@linearbits/runtime/effects` | Declarative step transition and highlight effects |
 
-See [Extending Linear Pad](../../docs/EXTENDING.md#1-add-a-problem-curated-animation--variants) for scaffolding new algorithm visualizations.
+The Linear Pad platform's *Extending Linear Pad* guide (section 1, "Add a problem") covers scaffolding new algorithm visualizations. Source and releases: <https://github.com/LinearBits/linearbits-plugin-sdk>.

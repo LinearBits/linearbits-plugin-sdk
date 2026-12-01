@@ -71,7 +71,7 @@ export function prepareCoursePages({
     );
     writeFileSync(
       join(root, 'dist', 'navigation.d.ts'),
-      "import type { CoursePackNavigation } from '@linear-pad/plugin-sdk/course-authoring';\n" +
+      "import type { CoursePackNavigation } from '@linearbits/plugin-sdk/course-authoring';\n" +
         'declare const navigation: CoursePackNavigation;\nexport default navigation;\n',
     );
     if (reviewFile === './dist/course-review.json') {
