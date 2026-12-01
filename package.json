@@ -1,0 +1,12 @@
+{
+  "name": "linearbits-plugin-sdk-workspace",
+  "private": true,
+  "license": "MIT",
+  "workspaces": ["packages/anim-runtime", "packages/plugin-sdk"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test --workspaces",
+    "build": "npm run build --workspace @linear-pad/plugin-sdk"
+  }
+}

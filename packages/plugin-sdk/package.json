@@ -1,0 +1,93 @@
+{
+  "name": "@linear-pad/plugin-sdk",
+  "author": "Ahmed Abdelmaaboud",
+  "private": false,
+  "version": "0.14.0",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "build": "tsc --project tsconfig.build.json"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./ui": {
+      "types": "./dist/ui.d.ts",
+      "import": "./dist/ui.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    },
+    "./course-authoring": {
+      "types": "./dist/courseAuthoring.d.ts",
+      "import": "./dist/courseAuthoring.js"
+    },
+    "./course-toolkit": {
+      "types": "./dist/courseToolkit.d.ts",
+      "import": "./dist/courseToolkit.js"
+    },
+    "./course-practice": {
+      "types": "./dist/course-practice.d.ts",
+      "import": "./dist/course-practice.js"
+    },
+    "./micro-coding-authoring": {
+      "types": "./dist/microCodingAuthoring.d.ts",
+      "import": "./dist/microCodingAuthoring.js"
+    },
+    "./internal/course-review": "./course-track-review.mjs",
+    "./course-pages": "./course-pages.mjs",
+    "./course-track-review": "./course-track-review.mjs",
+    "./course-review-content": "./course-review-content.mjs",
+    "./course-practice-checks": "./course-practice-checks.mjs",
+    "./course-study-compiler": "./course-study-compiler.mjs",
+    "./course-cli": "./course-cli.mjs"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1 || ^19.0.0",
+    "lucide-react": "^0.456.0",
+    "@linear-anim/runtime": ">=0.1.8"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "typescript": "^5.6.3",
+    "vitest": "^4.1.11",
+    "@linear-anim/runtime": "*",
+    "react": "^19.3.1",
+    "lucide-react": "^0.456.0"
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "dist",
+    "course-pages.mjs",
+    "course-track-review.mjs",
+    "course-track-review.d.mts",
+    "course-review-site.mjs",
+    "course-review-site.d.mts",
+    "course-review-content.mjs",
+    "course-review-client.js",
+    "course-review-manifest.mjs",
+    "course-review.css",
+    "course-practice-checks.mjs",
+    "course-study-compiler.mjs",
+    "course-study-compiler.d.mts",
+    "course-study-pages.mjs",
+    "course-study-pages.d.mts",
+    "course-cli.mjs"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LinearBits/linearbits-plugin-sdk.git",
+    "directory": "packages/plugin-sdk"
+  }
+}
