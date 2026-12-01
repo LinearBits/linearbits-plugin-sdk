@@ -1,4 +1,4 @@
-# `@linear-pad/plugin-sdk`
+# `@linearbits/plugin-sdk`
 
 Typed extension, UI, testing, and curriculum-authoring SDK for Linear Pad (`HOST_API_VERSION = 1`).
 
@@ -8,12 +8,12 @@ Licensed under **MIT** (`LICENSE`) so community contributors and standalone cour
 
 | Import path | Purpose |
 | --- | --- |
-| `@linear-pad/plugin-sdk` | `definePluginPack`, contribution builders (`pages`, `navItems`, `commands`, `searchProviders`, `studioActions`, `shortcuts`, `hooks`, `panels`, `settingsTabs`, `adminModules`, `featureFlags`, `languages`, `problems`, `variants`), `useExtensionHost`, `useExtensionContext`, and runtime validators |
-| `@linear-pad/plugin-sdk/ui` | Token-bound UI primitives (`ExtCard`, `ExtButton`, `ExtBadge`, `ExtCallout`, `ExtInput`, `ExtTextarea`, `ExtSelect`, `ExtTabs`, `ExtEmptyState`, `ExtStatTile`) |
-| `@linear-pad/plugin-sdk/testing` | In-memory host harness (`createTestExtensionHost`, `createExtensionTestWrapper`, `assertValidPluginPack`) |
-| `@linear-pad/plugin-sdk/course-authoring` | Structured curriculum, topic, checkpoint, and `PackLessonBook` builders for external course packs |
-| `@linear-pad/plugin-sdk/course-practice` | Runnable practice lab and `withCourseLessonStudy` helpers |
-| `@linear-pad/plugin-sdk/micro-coding-authoring` | Micro-coding drill authoring utilities |
+| `@linearbits/plugin-sdk` | `definePluginPack`, contribution builders (`pages`, `navItems`, `commands`, `searchProviders`, `studioActions`, `shortcuts`, `hooks`, `panels`, `settingsTabs`, `adminModules`, `featureFlags`, `languages`, `problems`, `variants`), `useExtensionHost`, `useExtensionContext`, and runtime validators |
+| `@linearbits/plugin-sdk/ui` | Token-bound UI primitives (`ExtCard`, `ExtButton`, `ExtBadge`, `ExtCallout`, `ExtInput`, `ExtTextarea`, `ExtSelect`, `ExtTabs`, `ExtEmptyState`, `ExtStatTile`) |
+| `@linearbits/plugin-sdk/testing` | In-memory host harness (`createTestExtensionHost`, `createExtensionTestWrapper`, `assertValidPluginPack`) |
+| `@linearbits/plugin-sdk/course-authoring` | Structured curriculum, topic, checkpoint, and `PackLessonBook` builders for external course packs |
+| `@linearbits/plugin-sdk/course-practice` | Runnable practice lab and `withCourseLessonStudy` helpers |
+| `@linearbits/plugin-sdk/micro-coding-authoring` | Micro-coding drill authoring utilities |
 
 ## Minimal pack example
 
@@ -23,7 +23,7 @@ import {
   defineExtensionNavItem,
   defineExtensionPage,
   definePluginPack,
-} from '@linear-pad/plugin-sdk';
+} from '@linearbits/plugin-sdk';
 
 export default definePluginPack({
   id: 'study-notes',

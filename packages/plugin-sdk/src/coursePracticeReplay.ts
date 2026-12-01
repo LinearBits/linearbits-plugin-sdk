@@ -1,5 +1,5 @@
-import { ArrayRow } from '@linear-anim/runtime/board';
-import type { PluginViewProps, ProblemPlugin } from '@linear-anim/runtime/core/types';
+import { ArrayRow } from '@linearbits/runtime/board';
+import type { PluginViewProps, ProblemPlugin } from '@linearbits/runtime/core/types';
 import { createElement } from 'react';
 import type { CoursePractice, PracticeExample, PracticeFrame } from './course-practice.js';
 

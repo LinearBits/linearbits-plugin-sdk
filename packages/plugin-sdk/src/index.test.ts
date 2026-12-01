@@ -19,7 +19,7 @@ function pack(id: string, sections: Partial<LinearPadPluginPack> = {}): LinearPa
   return definePluginPack({ id, apiVersion: 1, version: '1.0.0', ...sections });
 }
 
-describe('@linear-pad/plugin-sdk', () => {
+describe('@linearbits/plugin-sdk', () => {
   it('accepts a namespaced pack and leaves its animation and UI loaders idle', () => {
     const load = vi.fn(async () => {
       throw new Error('Only consumers load this animation');

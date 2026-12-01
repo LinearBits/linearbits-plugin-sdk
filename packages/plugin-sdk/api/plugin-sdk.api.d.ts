@@ -1,4 +1,4 @@
-// Public API report for @linear-pad/plugin-sdk. Generated; do not edit by hand.
+// Public API report for @linearbits/plugin-sdk. Generated; do not edit by hand.
 // Regenerate with: node scripts/check-plugin-sdk-api.mjs --update
 
 // --- context.d.ts ---
@@ -266,7 +266,7 @@ export interface LessonFigure {
 export declare function courseLessonDoodles(lesson: PackLesson, figure: LessonFigure | undefined): NonNullable<PackLessonBook['doodles']>;
 
 // --- coursePracticeReplay.d.ts ---
-import type { ProblemPlugin } from '@linear-anim/runtime/core/types';
+import type { ProblemPlugin } from '@linearbits/runtime/core/types';
 import type { CoursePractice, PracticeExample, PracticeFrame } from './course-practice.js';
 export declare function coursePracticeReplay(exercise: CoursePractice): ProblemPlugin<PracticeExample, PracticeFrame>;
 
@@ -1170,7 +1170,7 @@ export declare function assertValidPluginPack(pack: LinearPadPluginPack, options
 }): LinearPadPluginPack;
 
 // --- types.d.ts ---
-import type { CanvasMode, ProblemPlugin } from '@linear-anim/runtime/core/types';
+import type { CanvasMode, ProblemPlugin } from '@linearbits/runtime/core/types';
 import type { ComponentType } from 'react';
 import type { LucideIcon } from 'lucide-react';
 export type PluginDifficulty = 'Easy' | 'Medium' | 'Hard';

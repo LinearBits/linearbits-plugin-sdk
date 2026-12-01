@@ -24,8 +24,8 @@ jobs:
         id: pkg
         run: |
           case "$GITHUB_REF_NAME" in
-            plugin-sdk-v*) echo "ws=@linear-pad/plugin-sdk" >> "$GITHUB_OUTPUT"; echo "ver=${GITHUB_REF_NAME#plugin-sdk-v}" >> "$GITHUB_OUTPUT" ;;
-            anim-runtime-v*) echo "ws=@linear-anim/runtime" >> "$GITHUB_OUTPUT"; echo "ver=${GITHUB_REF_NAME#anim-runtime-v}" >> "$GITHUB_OUTPUT" ;;
+            plugin-sdk-v*) echo "ws=@linearbits/plugin-sdk" >> "$GITHUB_OUTPUT"; echo "ver=${GITHUB_REF_NAME#plugin-sdk-v}" >> "$GITHUB_OUTPUT" ;;
+            anim-runtime-v*) echo "ws=@linearbits/runtime" >> "$GITHUB_OUTPUT"; echo "ver=${GITHUB_REF_NAME#anim-runtime-v}" >> "$GITHUB_OUTPUT" ;;
           esac
       - name: Tag matches package version
         run: test "$(npm pkg get version --workspace '${{ steps.pkg.outputs.ws }}' | node -pe 'Object.values(JSON.parse(require("fs").readFileSync(0)))[0]')" = "${{ steps.pkg.outputs.ver }}"

@@ -3,8 +3,8 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
-      "@linear-anim/runtime": ["./src/index.ts"],
-      "@linear-anim/runtime/*": ["./src/*"]
+      "@linearbits/runtime": ["./src/index.ts"],
+      "@linearbits/runtime/*": ["./src/*"]
     }
   },
   "include": ["src"]

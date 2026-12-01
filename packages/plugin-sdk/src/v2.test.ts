@@ -36,7 +36,7 @@ import {
   ExtTextarea,
 } from './ui.js';
 
-describe('@linear-pad/plugin-sdk v2 extensions, UI kit, and testing harness', () => {
+describe('@linearbits/plugin-sdk v2 extensions, UI kit, and testing harness', () => {
   it('validates and registers navItems, commands, searchProviders, studioActions, shortcuts, and rich language adapters', async () => {
     const executeScratch = vi.fn(async ({ code }: { code: string }) => ({
       ok: true,
@@ -236,7 +236,7 @@ describe('@linear-pad/plugin-sdk v2 extensions, UI kit, and testing harness', ()
     ).toThrow(/duplicate shortcut keys "alt\+shift\+k"/);
   });
 
-  it('drives host storage, events, context, and UI primitives via @linear-pad/plugin-sdk/testing', async () => {
+  it('drives host storage, events, context, and UI primitives via @linearbits/plugin-sdk/testing', async () => {
     const ctrl = createTestExtensionHost({
       extensionId: 'study-notes',
       context: { problemId: 'two-sum', language: 'go' },

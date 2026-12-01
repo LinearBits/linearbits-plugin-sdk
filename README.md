@@ -4,11 +4,11 @@ Public SDKs for building course packs and extensions for the LinearBits learning
 
 | Package | Purpose |
 | --- | --- |
-| [`@linear-pad/plugin-sdk`](packages/plugin-sdk) | Manifests, course authoring, practice checks, review and study-page tooling for external packs |
-| [`@linear-anim/runtime`](packages/anim-runtime) | Animation player, board and visualization primitives used by course content |
+| [`@linearbits/plugin-sdk`](packages/plugin-sdk) | Manifests, course authoring, practice checks, review and study-page tooling for external packs |
+| [`@linearbits/runtime`](packages/anim-runtime) | Animation player, board and visualization primitives used by course content |
 
 ```bash
-npm install @linear-pad/plugin-sdk @linear-anim/runtime react lucide-react
+npm install @linearbits/plugin-sdk @linearbits/runtime react lucide-react
 ```
 
 ## Develop
@@ -22,7 +22,7 @@ npm run build
 
 ## How this repository is maintained
 
-`packages/` is mirrored automatically from the LinearBits platform repository, which is the source of truth. Pull requests and issues are welcome here; accepted package changes are applied upstream and arrive in the next sync, so direct commits to `packages/` are overwritten. Root files (workflows, this README, the root `package.json`) are maintained here.
+`packages/` is mirrored automatically from the LinearBits platform repository, which is the source of truth. Pull requests and issues are welcome here; accepted package changes are applied upstream and arrive in the next sync, so direct commits to `packages/` are overwritten. The sync rewrites package names and imports to the public `@linearbits` scope. Root files (workflows, this README, the root `package.json`) are maintained here.
 
 ## Releasing
 

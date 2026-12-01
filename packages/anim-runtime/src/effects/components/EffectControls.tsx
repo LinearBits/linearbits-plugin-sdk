@@ -1,6 +1,6 @@
 /**
  * Effect control UI lives in the learning app (`web/src/effects`).
- * This runtime stub keeps `@linear-anim/runtime` free of learning-app UI deps
+ * This runtime stub keeps `@linearbits/runtime` free of learning-app UI deps
  * so the hub can import effects without the control panels.
  *
  * In DEV (e.g. hub preview), show a short placeholder so the empty slot is intentional.

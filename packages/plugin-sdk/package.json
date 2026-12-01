@@ -1,5 +1,5 @@
 {
-  "name": "@linear-pad/plugin-sdk",
+  "name": "@linearbits/plugin-sdk",
   "author": "Ahmed Abdelmaaboud",
   "private": false,
   "version": "0.14.0",
@@ -60,7 +60,7 @@
   "peerDependencies": {
     "react": "^18.3.1 || ^19.0.0",
     "lucide-react": "^0.456.0",
-    "@linear-anim/runtime": ">=0.1.8"
+    "@linearbits/runtime": ">=0.1.8"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",

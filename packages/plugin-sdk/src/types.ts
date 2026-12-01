@@ -1,4 +1,4 @@
-import type { CanvasMode, ProblemPlugin } from '@linear-anim/runtime/core/types';
+import type { CanvasMode, ProblemPlugin } from '@linearbits/runtime/core/types';
 import type { ComponentType } from 'react';
 import type { LucideIcon } from 'lucide-react';
 

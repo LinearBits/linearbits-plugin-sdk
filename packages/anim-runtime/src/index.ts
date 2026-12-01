@@ -1,4 +1,4 @@
-/** @linear-anim/runtime — viz runtime singleton for Linear Pad animations. */
+/** @linearbits/runtime — viz runtime singleton for Linear Pad animations. */
 
 // Core contract + playback
 export * from './core/types';

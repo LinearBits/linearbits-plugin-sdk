@@ -1,4 +1,4 @@
-# `@linear-anim/runtime`
+# `@linearbits/runtime`
 
 Shared visualization and step-player runtime for Linear Pad algorithm plugins and course packs. Licensed under **MIT** (`LICENSE`).
 
@@ -6,11 +6,11 @@ Shared visualization and step-player runtime for Linear Pad algorithm plugins an
 
 | Import path | Purpose |
 | --- | --- |
-| `@linear-anim/runtime` | `definePlugin`, trace player primitives, board helpers, and prep utilities |
-| `@linear-anim/runtime/core/types` | `ProblemPlugin`, `CanvasMode`, and step trace contracts |
-| `@linear-anim/runtime/core/usePlayer` | Frame playback hook (`usePlayer`) |
-| `@linear-anim/runtime/board` | Interactive 2D/structured board surfaces |
-| `@linear-anim/runtime/viz` | Reusable array, pointer, tree, graph, and matrix visualization primitives |
-| `@linear-anim/runtime/effects` | Declarative step transition and highlight effects |
+| `@linearbits/runtime` | `definePlugin`, trace player primitives, board helpers, and prep utilities |
+| `@linearbits/runtime/core/types` | `ProblemPlugin`, `CanvasMode`, and step trace contracts |
+| `@linearbits/runtime/core/usePlayer` | Frame playback hook (`usePlayer`) |
+| `@linearbits/runtime/board` | Interactive 2D/structured board surfaces |
+| `@linearbits/runtime/viz` | Reusable array, pointer, tree, graph, and matrix visualization primitives |
+| `@linearbits/runtime/effects` | Declarative step transition and highlight effects |
 
 See [Extending Linear Pad](../../docs/EXTENDING.md#1-add-a-problem-curated-animation--variants) for scaffolding new algorithm visualizations.
