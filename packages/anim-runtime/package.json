@@ -1,7 +1,7 @@
 {
   "name": "@linearbits/runtime",
   "author": "Ahmed Abdelmaaboud",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": false,
   "license": "MIT",
   "repository": {
@@ -18,7 +18,10 @@
   "files": [
     "LICENSE",
     "README.md",
-    "dist"
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/*.test.tsx"
   ],
   "exports": {
     ".": {
