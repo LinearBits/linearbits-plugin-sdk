@@ -20,9 +20,13 @@ npm test
 npm run build
 ```
 
+## How this repository is maintained
+
+`packages/` is mirrored automatically from the LinearBits platform repository, which is the source of truth. Pull requests and issues are welcome here; accepted package changes are applied upstream and arrive in the next sync, so direct commits to `packages/` are overwritten. Root files (workflows, this README, the root `package.json`) are maintained here.
+
 ## Releasing
 
-Bump the package version, then push a tag named `plugin-sdk-v<version>` or `anim-runtime-v<version>`. The publish workflow runs the checks and publishes that package to npm with provenance.
+Releases are automatic: when a synced package has a version with no matching tag, the sync pushes `plugin-sdk-v<version>` or `anim-runtime-v<version>`, and the publish workflow runs the checks and publishes that package to npm with provenance.
 
 ## License
 

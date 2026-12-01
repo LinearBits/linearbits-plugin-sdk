@@ -4,6 +4,11 @@
   "version": "0.2.0",
   "private": false,
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LinearBits/linearbits-plugin-sdk.git",
+    "directory": "packages/anim-runtime"
+  },
   "publishConfig": {
     "access": "public"
   },
@@ -29,7 +34,7 @@
     "./effects": "./src/effects/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json --incremental --tsBuildInfoFile ./node_modules/.cache/anim-runtime.tsbuildinfo",
+    "typecheck": "tsc --noEmit -p tsconfig.json --incremental --tsBuildInfoFile ../../node_modules/anim-runtime.tsbuildinfo",
     "test": "vitest run"
   },
   "peerDependencies": {
@@ -47,12 +52,6 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^5.6.3",
-    "vitest": "^4.1.10",
-    "happy-dom": "^20.14.5"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/LinearBits/linearbits-plugin-sdk.git",
-    "directory": "packages/anim-runtime"
+    "vitest": "^4.1.10"
   }
 }

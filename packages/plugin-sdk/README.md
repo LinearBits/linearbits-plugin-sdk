@@ -53,4 +53,4 @@ export default definePluginPack({
 
 Public TypeScript declarations are locked in `api/plugin-sdk.api.d.ts` and verified in CI via `npm run check:plugin-sdk-api`. Additive exports update the lock with `--update`; breaking changes require bumping `HOST_API_VERSION`.
 
-See the Linear Pad extension guide for external npm course-pack and extension authoring guides, isolation rules, and scaffolding commands. In-tree platform modules under `web/src/modules/` use the unified `@linearbits/sdk` contract.
+The Linear Pad platform's *Extending Linear Pad* guide (section 6, "Install and author external packs") covers external npm course-pack and extension authoring, isolation rules, and scaffolding commands. Source and releases: <https://github.com/LinearBits/linearbits-plugin-sdk>. In-tree platform modules under `web/src/modules/` use the unified `@linearbits/sdk` contract.

@@ -4,6 +4,11 @@
   "private": false,
   "version": "0.14.0",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LinearBits/linearbits-plugin-sdk.git",
+    "directory": "packages/plugin-sdk"
+  },
   "publishConfig": {
     "access": "public"
   },
@@ -60,10 +65,7 @@
   "devDependencies": {
     "@types/react": "^19.3.3",
     "typescript": "^5.6.3",
-    "vitest": "^4.1.11",
-    "@linear-anim/runtime": "*",
-    "react": "^19.3.1",
-    "lucide-react": "^0.456.0"
+    "vitest": "^4.1.11"
   },
   "files": [
     "LICENSE",
@@ -84,10 +86,5 @@
     "course-study-pages.mjs",
     "course-study-pages.d.mts",
     "course-cli.mjs"
-  ],
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/LinearBits/linearbits-plugin-sdk.git",
-    "directory": "packages/plugin-sdk"
-  }
+  ]
 }
