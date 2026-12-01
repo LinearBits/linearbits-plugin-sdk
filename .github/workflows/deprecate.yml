@@ -1,0 +1,32 @@
+name: Deprecate a release
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package name
+        type: choice
+        options: ['@linearbits/plugin-sdk', '@linearbits/runtime']
+      version:
+        description: Exact version or semver range to deprecate
+        required: true
+      message:
+        description: Deprecation message shown on install (leave empty to undeprecate)
+        required: false
+permissions:
+  contents: read
+jobs:
+  deprecate:
+    runs-on: ubuntu-latest
+    environment: npm
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: npm deprecate
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          PACKAGE: ${{ inputs.package }}
+          VERSION: ${{ inputs.version }}
+          MESSAGE: ${{ inputs.message }}
+        run: npm deprecate "${PACKAGE}@${VERSION}" "${MESSAGE}"
