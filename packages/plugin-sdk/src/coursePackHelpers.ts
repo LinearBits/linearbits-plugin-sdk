@@ -23,6 +23,8 @@ export interface AuthoredChapterCheckpoint {
 
 export interface ChapterCheckpointOptions {
   readonly defaultEstimatedMinutes?: number;
+  readonly language?: string;
+  readonly useQuestionCountAsMinutes?: boolean;
 }
 
 /** Appends each chapter checkpoint to its topic after that chapter's last lesson. */
@@ -61,10 +63,14 @@ export function withChapterCheckpoints(
               id: checkpoint.id,
               title: checkpoint.title,
               summary: checkpoint.summary ?? '',
-              estimatedMinutes: checkpoint.estimatedMinutes ?? defaultMinutes,
+              estimatedMinutes: options.useQuestionCountAsMinutes
+                ? checkpoint.questions.length
+                : (checkpoint.estimatedMinutes ?? defaultMinutes),
               contentVersion: checkpoint.contentVersion,
               prereqs: [lastLesson.id],
-              skillIds: [topic.id, course.id, 'chapter-checkpoint'],
+              skillIds: options.language
+                ? [topic.id, course.id, options.language, 'chapter-checkpoint']
+                : [topic.id, course.id, 'chapter-checkpoint'],
               learningObjectives: [...checkpoint.learningObjectives],
               questions: checkpoint.questions.map((question) => ({
                 id: question.id,

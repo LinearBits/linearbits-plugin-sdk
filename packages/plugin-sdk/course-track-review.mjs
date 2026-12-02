@@ -1,6 +1,12 @@
-import { createServer } from 'node:http';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, extname, join, posix } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
+import { runCourseCli } from './course-cli.mjs';
+import {
+  isMainModule,
+  servePreviewPages,
+  validateHtmlLinks,
+  writePreviewPages,
+} from './course-preview-server.mjs';
 import { checkpointContent, escapeHtml, inline, lessonContent } from './course-review-content.mjs';
 import { chapterLink } from './course-review-site.mjs';
 import { compileNormalizedStudyData } from './course-study-compiler.mjs';
@@ -14,15 +20,6 @@ import {
 const assetFiles = {
   'assets/course.css': 'course-review.css',
   'assets/course.js': 'course-review-client.js',
-};
-
-const mediaTypes = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf',
 };
 
 const kindLabels = { reading: 'Lesson', problem: 'Practice', quiz: 'Checkpoint' };
@@ -208,6 +205,18 @@ export function compileTrackStudySuite({
   });
 }
 
+function renderCardSection(card, text, math) {
+  if (!card) return '';
+  const moves = card.moves.map((move) => `<li>${inline(move, math)}</li>`).join('');
+  const checks = card.edgeChecks.map((check) => `<li>${inline(check, math)}</li>`).join('');
+  return (
+    `<section><h2>Memory card</h2>${text(card.recognitionCue)}${text(card.invariant)}` +
+    `<h3>Anchor</h3>${text(card.anchor)}<ol>${moves}</ol>` +
+    `<h3>Pitfall</h3>${text(card.pitfall)}<h3>Edge checks</h3><ul>${checks}</ul>` +
+    `${text(card.complexity)}${text(card.applications)}${text(card.story)}</section>`
+  );
+}
+
 export function courseTrackPages({
   track,
   lessonLeafCategoryIds = [],
@@ -271,6 +280,7 @@ export function courseTrackPages({
   };
   const header = (path, title, description, links = [], active = '') =>
     `<header>${studySuiteBar(path, studyData, active)}${links.length ? `<nav>${links.join('')}</nav>` : ''}<h1>${escapeHtml(title)}</h1>${text(description)}</header>`;
+
   for (const topic of topics) {
     for (const section of topic.sections) {
       for (const item of section.items) {
@@ -283,8 +293,7 @@ export function courseTrackPages({
         if (!kindLabels[item.kind] || (!data && item.kind !== 'problem')) {
           throw new Error(`Missing ${item.kind} content: ${item.id}`);
         }
-        const title = item.title ?? data?.title ?? item.id;
-        items.set(item.id, { item, data, title, topic, section });
+        items.set(item.id, { item, data, title: item.title ?? data?.title ?? item.id, topic, section });
       }
     }
   }
@@ -312,17 +321,6 @@ export function courseTrackPages({
           })
           .join('')}</ul></section>`
       : '';
-  const cardSection = (card) => {
-    if (!card) return '';
-    const moves = card.moves.map((move) => `<li>${inline(move, math)}</li>`).join('');
-    const checks = card.edgeChecks.map((check) => `<li>${inline(check, math)}</li>`).join('');
-    return (
-      `<section><h2>Memory card</h2>${text(card.recognitionCue)}${text(card.invariant)}` +
-      `<h3>Anchor</h3>${text(card.anchor)}<ol>${moves}</ol>` +
-      `<h3>Pitfall</h3>${text(card.pitfall)}<h3>Edge checks</h3><ul>${checks}</ul>` +
-      `${text(card.complexity)}${text(card.applications)}${text(card.story)}</section>`
-    );
-  };
   const itemOutline = (from, section) =>
     `<ul>${section.items
       .map(
@@ -338,6 +336,7 @@ export function courseTrackPages({
       'Open topic in Learn',
     );
   };
+
   const homeOutline = topics
     .map(
       (topic) =>
@@ -346,6 +345,7 @@ export function courseTrackPages({
     ${topic.sections.map((section) => `<h3>${link(sectionPage(topic, section), section.title)}</h3>${itemOutline('index.html', section)}`).join('')}</div></details>`,
     )
     .join('');
+
   add(
     'index.html',
     track.title,
@@ -399,8 +399,8 @@ export function courseTrackPages({
   for (const { item, data, title, topic, section } of items.values()) {
     const path = lessonHref(item.id);
     const appHref = studio(data?.canonicalId ?? item.id);
-    let content;
     const studyKind = item.kind === 'reading' ? 'lesson' : item.kind === 'quiz' ? 'checkpoint' : 'problem';
+    let content;
     if (item.kind === 'reading') {
       const study = lessonStudy[data.id] ?? lessonStudy[item.id];
       const { game, similar: ownSimilar, ...ownBook } = data.book ?? {};
@@ -461,7 +461,7 @@ export function courseTrackPages({
           : '') +
         replays(data?.canonicalId ?? item.id, data?.animations) +
         similar(path, reviewedProblems.get(item.id)) +
-        cardSection(memoryCards[data?.memoryCardId]) +
+        renderCardSection(memoryCards[data?.memoryCardId], text, math) +
         `<p>${link(appHref, 'Open the shared problem in Learn')}</p>`;
     }
     add(
@@ -481,17 +481,7 @@ export function courseTrackPages({
     );
   }
 
-  for (const [path, html] of pages) {
-    if (!path.endsWith('.html')) continue;
-    for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-      if (href.startsWith('#') || /^https?:/.test(href)) continue;
-      const cleanHref = href.split('#')[0];
-      if (!cleanHref) continue;
-      if (!pages.has(posix.normalize(posix.join(posix.dirname(path), cleanHref)))) {
-        throw new Error(`${path} links to missing course page: ${href}`);
-      }
-    }
-  }
+  validateHtmlLinks(pages);
   return pages;
 }
 
@@ -501,32 +491,54 @@ export function prepareCourseTrackPages({ root, mode = 'site', ...input }) {
   const pages = courseTrackPages(input);
   const htmlCount = [...pages.keys()].filter((path) => path.endsWith('.html')).length;
   if (mode === 'check') return { pages: htmlCount };
-  const directory = join(root, 'preview');
-  for (const [path, content] of pages) {
-    const file = join(directory, path);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, content);
-  }
+  const directory = writePreviewPages(root, pages);
   if (mode === 'site') {
     console.log(`${htmlCount} review pages: ${join(directory, 'index.html')}`);
     return { pages: htmlCount };
   }
-  const port = Number(process.env.LINEAR_COURSE_PREVIEW_PORT || '4173');
-  if (!Number.isInteger(port) || port < 1024 || port > 65535)
-    throw new Error('Invalid preview port.');
-  const server = createServer((request, reply) => {
-    const path = request.url.split('?')[0].slice(1) || 'index.html';
-    const content = pages.get(path);
-    if (!content) return reply.writeHead(404).end('Page not found');
-    return reply
-      .writeHead(200, {
-        'Content-Type': mediaTypes[extname(path)] ?? 'application/octet-stream',
-        'Cache-Control': 'no-store',
-        'X-Content-Type-Options': 'nosniff',
-      })
-      .end(content);
-  });
-  return server.listen(port, '127.0.0.1', () =>
-    console.log(`Course preview: http://127.0.0.1:${port}`),
-  );
+  return servePreviewPages(pages, { label: 'Course preview' });
 }
+
+/** Compiles and writes src/cheatsheet.json, src/flashcards.json, and src/glossary.json for a JSON track repo. */
+export function prepareJsonTrackExports({ root, loadTrack }) {
+  const studyData = compileTrackStudySuite(loadTrack());
+  const writeJson = (relPath, data) =>
+    writeFileSync(join(root, relPath), `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  writeJson('src/cheatsheet.json', studyData.cheatsheet);
+  writeJson('src/flashcards.json', studyData.flashcards);
+  writeJson('src/glossary.json', studyData.glossary);
+  return studyData;
+}
+
+/** Loads the standard JSON course-track review input layout used by Algorithms and Data Structures. */
+export function loadJsonTrackSuite(root) {
+  const read = (relPath) => JSON.parse(readFileSync(join(root, relPath), 'utf8'));
+  const navigation = read('src/navigation.json');
+  const references = read('preview-references.json');
+  return {
+    ...navigation,
+    previewCourses: references.courses,
+    lessons: [...read('src/lessons.json').entries, ...references.lessons],
+    checkpoints: read('src/checkpoints.json').entries,
+    quests: read('src/quests.json').entries,
+    notebooks: read('src/notebooks.json'),
+    problems: read('src/practice/library-references.json'),
+    review: read('src/review.json'),
+    lessonGames: read('src/practice/lesson-games.json'),
+    lessonStudy: read('src/practice/lesson-study.json'),
+    toolkit: read('src/toolkit.json'),
+    memoryCards: Object.assign(
+      {},
+      ...Object.keys(read('src/practice/memory-card-index.json')).map((family) =>
+        read(`src/practice/memory-cards/${family}.json`),
+      ),
+    ),
+  };
+}
+
+/** Runs the study-suite CLI for a JSON-authored track repo. */
+export function runJsonTrackCli(loadTrack, argv = process.argv.slice(2)) {
+  return runCourseCli(compileTrackStudySuite(loadTrack()), argv);
+}
+
+export { isMainModule };

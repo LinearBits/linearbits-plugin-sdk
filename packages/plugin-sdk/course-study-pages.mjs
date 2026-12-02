@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
 import { escapeHtml, inline } from './course-review-content.mjs';
-import { formatCheatSheetMarkdown } from './course-study-compiler.mjs';
+import { formatCheatSheetMarkdown } from './course-study-formatters.mjs';
 
 function rel(fromPath, toPath) {
   return escapeHtml(posix.relative(posix.dirname(fromPath), toPath));
@@ -74,10 +74,7 @@ export function itemStudyWidget(fromPath, itemId, itemKind, studyData) {
   </div>`;
 }
 
-export function buildStudySuitePages(studyData, { math } = {}) {
-  const pages = new Map();
-
-  // 1. Roadmap & Study-Pace Planner
+function renderRoadmapPage(studyData, math) {
   const roadmapRows = studyData.roadmap
     .map(
       (unit, index) => `<article class="roadmap-card" data-roadmap-topic="${escapeHtml(unit.id)}">
@@ -91,9 +88,7 @@ export function buildStudySuitePages(studyData, { math } = {}) {
     )
     .join('');
 
-  pages.set(
-    'roadmap.html',
-    `<header>${studySuiteBar('roadmap.html', studyData, 'roadmap')}
+  return `<header>${studySuiteBar('roadmap.html', studyData, 'roadmap')}
       <h1>${escapeHtml(studyData.courseTitle)} · Study Roadmap</h1>
       <p>Plan your daily pace, track completion across ${studyData.stats.topics} topics (${studyData.stats.estimatedMinutes} total minutes), and export or restore local progress.</p>
     </header>
@@ -118,20 +113,15 @@ export function buildStudySuitePages(studyData, { math } = {}) {
         <button type="button" class="suite-btn" data-reset-progress>Reset local progress</button>
       </div>
     </section>
-    <section><h2>Topic Sequence & Mastery</h2><div class="stack-list">${roadmapRows}</div></section>`,
-  );
+    <section><h2>Topic Sequence & Mastery</h2><div class="stack-list">${roadmapRows}</div></section>`;
+}
 
-  // 2. Spaced-Repetition Flashcards
-  const topicOptions = studyData.roadmap
-    .map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.title)}</option>`)
-    .join('');
+function renderFlashcardsPage(studyData, topicOptions) {
   const categoryOptions = [...new Set(studyData.flashcards.map((c) => c.category))]
     .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
     .join('');
 
-  pages.set(
-    'flashcards.html',
-    `<header>${studySuiteBar('flashcards.html', studyData, 'flashcards')}
+  return `<header>${studySuiteBar('flashcards.html', studyData, 'flashcards')}
       <h1>Active-Recall Flashcards</h1>
       <p>${studyData.stats.flashcards} cards synthesized from definitions, code anatomy, mistake-and-fix comics, and pattern cues. Press <code>Space</code> to flip and <code>1</code>–<code>4</code> to schedule recall.</p>
     </header>
@@ -174,13 +164,11 @@ export function buildStudySuitePages(studyData, { math } = {}) {
         <button type="button" class="suite-btn tone-blue" data-fc-rate="good">3 · Good</button>
         <button type="button" class="suite-btn tone-green" data-fc-rate="easy">4 · Easy</button>
       </div>
-    </section>`,
-  );
+    </section>`;
+}
 
-  // 3. Timed Mock Assessment Simulator
-  pages.set(
-    'exam.html',
-    `<header>${studySuiteBar('exam.html', studyData, 'exam')}
+function renderExamPage(studyData, topicOptions) {
+  return `<header>${studySuiteBar('exam.html', studyData, 'exam')}
       <h1>Mock Assessment Simulator</h1>
       <p>Draw a randomized exam from ${studyData.stats.examQuestions} checkpoint, quest, and lesson questions with optional countdown timing and per-topic diagnostics.</p>
     </header>
@@ -215,10 +203,10 @@ export function buildStudySuitePages(studyData, { math } = {}) {
       <div class="item-study-row" data-exam-actions hidden>
         <button type="button" class="suite-btn primary" data-exam-submit>Grade mock exam</button>
       </div>
-    </section>`,
-  );
+    </section>`;
+}
 
-  // 4. Master Printable Cheat Sheet
+function renderCheatsheetPage(studyData, math) {
   const cheatMarkdown = formatCheatSheetMarkdown(studyData);
   const cheatHtml = studyData.cheatsheet.sections
     .map(
@@ -272,9 +260,7 @@ export function buildStudySuitePages(studyData, { math } = {}) {
     )
     .join('');
 
-  pages.set(
-    'cheatsheet.html',
-    `<header>${studySuiteBar('cheatsheet.html', studyData, 'cheatsheet')}
+  return `<header>${studySuiteBar('cheatsheet.html', studyData, 'cheatsheet')}
       <h1>${escapeHtml(studyData.courseTitle)} · Master Cheat Sheet</h1>
       <p>Print-ready quick reference covering definitions, invariants, and domain rules across every chapter.</p>
       <div class="item-study-row no-print">
@@ -284,10 +270,10 @@ export function buildStudySuitePages(studyData, { math } = {}) {
       <textarea hidden data-md-payload>${escapeHtml(cheatMarkdown)}</textarea>
     </header>
     ${refDecksHtml}
-    ${cheatHtml}`,
-  );
+    ${cheatHtml}`;
+}
 
-  // 5. Searchable A-Z Glossary
+function renderGlossaryPage(studyData, math) {
   const glossaryItems = studyData.glossary
     .map(
       (entry) => `<article class="glossary-item" id="term-${escapeHtml(entry.id)}" data-glossary-term="${escapeHtml(`${entry.term} ${entry.summary} ${entry.topicTitle}`.toLowerCase())}">
@@ -301,22 +287,19 @@ export function buildStudySuitePages(studyData, { math } = {}) {
     )
     .join('');
 
-  pages.set(
-    'glossary.html',
-    `<header>${studySuiteBar('glossary.html', studyData, 'glossary')}
+  return `<header>${studySuiteBar('glossary.html', studyData, 'glossary')}
       <h1>A–Z Concept Glossary</h1>
       <p>${studyData.glossary.length} indexed terms, keywords, and concrete code forms across ${escapeHtml(studyData.courseTitle)}.</p>
     </header>
     <label for="glossary-search">Filter glossary terms</label>
     <input type="search" id="glossary-search" data-glossary-filter autocomplete="off" placeholder="Type a keyword, concept, or topic…">
-    <div class="stack-list">${glossaryItems}</div>`,
-  );
+    <div class="stack-list">${glossaryItems}</div>`;
+}
 
-  // 6. Bug & Mistake Clinic
-  if (studyData.stats.bugDrills > 0) {
-    const bugHtml = studyData.bugDrills
-      .map(
-        (bug, index) => `<article class="bug-card" data-bug-card>
+function renderBugClinicPage(studyData) {
+  const bugHtml = studyData.bugDrills
+    .map(
+      (bug, index) => `<article class="bug-card" data-bug-card>
         <div class="roadmap-head">
           <strong>${index + 1}. ${escapeHtml(bug.title)}</strong>
           <small><a href="${rel('bugs.html', bug.href)}">${escapeHtml(bug.lessonTitle)}</a> · ${escapeHtml(bug.topicTitle)}</small>
@@ -334,24 +317,20 @@ export function buildStudySuitePages(studyData, { math } = {}) {
           <p><small>Verified output: <code>${escapeHtml(bug.fixedOutput)}</code></small></p>
         </div>
       </article>`,
-      )
-      .join('');
+    )
+    .join('');
 
-    pages.set(
-      'bugs.html',
-      `<header>${studySuiteBar('bugs.html', studyData, 'bugs')}
+  return `<header>${studySuiteBar('bugs.html', studyData, 'bugs')}
         <h1>Mistake Clinic & Bug Hunt</h1>
         <p>Diagnose ${studyData.stats.bugDrills} real-world pitfalls and off-by-one/invariant traps before revealing the corrected implementation.</p>
       </header>
-      <div class="stack-list">${bugHtml}</div>`,
-    );
-  }
+      <div class="stack-list">${bugHtml}</div>`;
+}
 
-  // 7. Interactive Code Labs & Predict-the-Output Workbench
-  if (studyData.stats.labs > 0) {
-    const labsHtml = studyData.labsCatalog
-      .map(
-        (lab, idx) => `<article class="lab-card" data-lab-workbench>
+function renderLabsPage(studyData) {
+  const labsHtml = studyData.labsCatalog
+    .map(
+      (lab, idx) => `<article class="lab-card" data-lab-workbench>
         <div class="roadmap-head">
           <strong>${idx + 1}. <a href="${rel('labs.html', lab.href)}">${escapeHtml(lab.lessonTitle)}</a></strong>
           <small class="badge">${escapeHtml(lab.lang)} · ${escapeHtml(lab.topicTitle)}</small>
@@ -372,25 +351,19 @@ export function buildStudySuitePages(studyData, { math } = {}) {
           <pre data-predict-expected hidden><code>${escapeHtml(lab.expectedStdout)}</code></pre>
         </div>
       </article>`,
-      )
-      .join('');
+    )
+    .join('');
 
-    pages.set(
-      'labs.html',
-      `<header>${studySuiteBar('labs.html', studyData, 'labs')}
+  return `<header>${studySuiteBar('labs.html', studyData, 'labs')}
         <h1>Predict-the-Output Lab Workbench</h1>
         <p>Trace ${studyData.stats.labs} runnable programs by hand, verify your exact stdout line-by-line, and practice deliberate code reading.</p>
       </header>
-      <div class="stack-list">${labsHtml}</div>`,
-    );
-  }
+      <div class="stack-list">${labsHtml}</div>`;
+}
 
-  // 8. Bespoke Subject Workbench
-  if (studyData.toolkit) {
-    const tk = studyData.toolkit;
-    pages.set(
-      'workbench.html',
-      `<header>${studySuiteBar('workbench.html', studyData, 'workbench')}
+function renderWorkbenchPage(studyData) {
+  const tk = studyData.toolkit;
+  return `<header>${studySuiteBar('workbench.html', studyData, 'workbench')}
         <h1>${escapeHtml(tk.title)}</h1>
         <p>${escapeHtml(tk.subtitle)}</p>
       </header>
@@ -406,9 +379,25 @@ export function buildStudySuitePages(studyData, { math } = {}) {
       </nav>
       <div id="workbench-root" data-workbench-mount>
         <noscript><p>Enable JavaScript to interact with the ${escapeHtml(tk.title)} simulators.</p></noscript>
-      </div>`,
-    );
-  }
+      </div>`;
+}
+
+export function buildStudySuitePages(studyData, { math } = {}) {
+  const topicOptions = studyData.roadmap
+    .map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.title)}</option>`)
+    .join('');
+
+  const pages = new Map([
+    ['roadmap.html', renderRoadmapPage(studyData, math)],
+    ['flashcards.html', renderFlashcardsPage(studyData, topicOptions)],
+    ['exam.html', renderExamPage(studyData, topicOptions)],
+    ['cheatsheet.html', renderCheatsheetPage(studyData, math)],
+    ['glossary.html', renderGlossaryPage(studyData, math)],
+  ]);
+
+  if (studyData.stats.bugDrills > 0) pages.set('bugs.html', renderBugClinicPage(studyData));
+  if (studyData.stats.labs > 0) pages.set('labs.html', renderLabsPage(studyData));
+  if (studyData.toolkit) pages.set('workbench.html', renderWorkbenchPage(studyData));
 
   return pages;
 }

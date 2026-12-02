@@ -2,7 +2,7 @@
   "name": "@linearbits/plugin-sdk",
   "author": "Ahmed Abdelmaaboud",
   "private": false,
-  "version": "0.14.0",
+  "version": "0.15.0",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -17,8 +17,9 @@
   "types": "./dist/index.d.ts",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run",
-    "build": "tsc --project tsconfig.build.json"
+    "test": "node scripts/build-course-client.mjs --check && vitest run",
+    "build:client": "node scripts/build-course-client.mjs",
+    "build": "npm run build:client && tsc --project tsconfig.build.json"
   },
   "exports": {
     ".": {
@@ -51,10 +52,13 @@
     },
     "./internal/course-review": "./course-track-review.mjs",
     "./course-pages": "./course-pages.mjs",
+    "./course-preview-server": "./course-preview-server.mjs",
     "./course-track-review": "./course-track-review.mjs",
     "./course-review-content": "./course-review-content.mjs",
+    "./course-review-site": "./course-review-site.mjs",
     "./course-practice-checks": "./course-practice-checks.mjs",
     "./course-study-compiler": "./course-study-compiler.mjs",
+    "./course-study-formatters": "./course-study-formatters.mjs",
     "./course-cli": "./course-cli.mjs"
   },
   "peerDependencies": {
@@ -72,7 +76,11 @@
     "LICENSE",
     "README.md",
     "dist",
+    "course-client",
     "course-pages.mjs",
+    "course-pages.d.mts",
+    "course-preview-server.mjs",
+    "course-preview-server.d.mts",
     "course-track-review.mjs",
     "course-track-review.d.mts",
     "course-review-site.mjs",
@@ -84,8 +92,12 @@
     "course-practice-checks.mjs",
     "course-study-compiler.mjs",
     "course-study-compiler.d.mts",
+    "course-study-formatters.mjs",
+    "course-study-formatters.d.mts",
     "course-study-pages.mjs",
     "course-study-pages.d.mts",
-    "course-cli.mjs"
+    "course-cli.mjs",
+    "course-cli.d.mts",
+    "scripts"
   ]
 }

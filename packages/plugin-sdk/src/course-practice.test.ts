@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildAuthoredCourseCurriculum, buildCurriculumNavigation } from './courseAuthoring.js';
+import {
+  applyCourseItemOverrides,
+  buildAuthoredCourseCurriculum,
+  buildCurriculumNavigation,
+  withChapterCheckpoints,
+} from './courseAuthoring.js';
 import { withCourseLessonStudy } from './course-practice.js';
 import type { PackCurriculum } from './packCurriculum.js';
 
@@ -249,5 +254,69 @@ describe('withCourseLessonStudy', () => {
     expect(html).toContain('data-scene=');
     expect(html).toContain('<h2>Demo Lesson Walkthrough</h2>');
     expect(html).toContain('/learn/dojo#g/read-write');
+  });
+
+  it('attaches chapter checkpoints and applies item overrides cleanly', () => {
+    const overridden = applyCourseItemOverrides(
+      {
+        id: 'demo-course',
+        title: 'Demo',
+        topics: [
+          {
+            id: 't1',
+            title: 'T1',
+            items: [
+              { id: 'l1', kind: 'reading', learningObjectives: ['Old', 'Rule 2'], contentVersion: '1.0.0' },
+              { id: 'final', kind: 'quiz', estimatedMinutes: 8 },
+            ],
+          },
+        ],
+      },
+      [{ id: 'l1', title: 'First Lesson', blocks: [{ kind: 'prose', text: 'Hi' }] }],
+      {
+        lessonContentVersions: { l1: '1.0.1' },
+        checkpointEstimatedMinutes: { final: 15 },
+        formatReadingObjective: (_item, title) => `Read “${title}”.`,
+      },
+    );
+    expect(overridden.topics[0]?.items[0]?.contentVersion).toBe('1.0.1');
+    expect(overridden.topics[0]?.items[0]?.learningObjectives).toEqual(['Read “First Lesson”.', 'Rule 2']);
+    expect(overridden.topics[0]?.items[1]?.estimatedMinutes).toBe(15);
+
+    const next = withChapterCheckpoints(curriculum, [
+      {
+        topicId: 'demo-topic',
+        id: 'demo-topic-cp',
+        title: 'Topic CP',
+        contentVersion: '1.0.0',
+        learningObjectives: ['Verify'],
+        questions: [{ id: 'q1', prompt: 'P?', choices: [{ label: 'A', correct: true }, { label: 'B' }] }],
+      },
+    ]);
+    expect(next.courses[0]?.topics[0]?.checkpoints).toHaveLength(1);
+    expect(next.courses[0]?.topics[0]?.checkpoints?.[0]?.prereqs).toEqual(['demo-lesson']);
+
+    const withLang = withChapterCheckpoints(
+      curriculum,
+      [
+        {
+          topicId: 'demo-topic',
+          id: 'demo-topic-cp-lang',
+          title: 'Topic CP Lang',
+          contentVersion: '1.0.0',
+          learningObjectives: ['Verify'],
+          questions: [
+            { id: 'q1', prompt: 'P1?', choices: [{ label: 'A', correct: true }, { label: 'B' }] },
+            { id: 'q2', prompt: 'P2?', choices: [{ label: 'A', correct: true }, { label: 'B' }] },
+          ],
+        },
+      ],
+      { language: 'java', useQuestionCountAsMinutes: true },
+    );
+    const cp = withLang.courses[0]?.topics[0]?.checkpoints?.[0] as
+      | (Record<string, unknown> & { estimatedMinutes?: number; skillIds?: string[] })
+      | undefined;
+    expect(cp?.estimatedMinutes).toBe(2);
+    expect(cp?.skillIds).toEqual(['demo-topic', 'demo-course', 'java', 'chapter-checkpoint']);
   });
 });

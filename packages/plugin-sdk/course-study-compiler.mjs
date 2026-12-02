@@ -1,19 +1,53 @@
-function plainText(value) {
-  return String(value ?? '')
-    .replace(/\[\[[a-z]+\|([^\]]+)\]\]/g, '$1')
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/==([^=]+)==/g, '$1')
-    .replace(/_([^_\n]+)_/g, '$1')
-    .trim();
-}
+import {
+  formatAnkiTsv,
+  formatCheatSheetMarkdown,
+  formatGlossaryMarkdown,
+  plainText,
+  slug,
+} from './course-study-formatters.mjs';
 
-function slug(value) {
-  return (
-    String(value ?? '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'term'
+export { formatAnkiTsv, formatCheatSheetMarkdown, formatGlossaryMarkdown };
+
+function resolvePackNavigation({ course, courseSource, presentation, icon = 'BookOpen' }) {
+  const sourceCourse = courseSource?.course ?? {
+    id: course.id,
+    title: course.title,
+    ...(course.summary ? { summary: course.summary } : {}),
+    icon,
+    topics: course.topics.map((topic) => ({
+      id: topic.id,
+      title: topic.title,
+      ...(topic.summary ? { summary: topic.summary } : {}),
+      items: (topic.lessons ?? []).map(({ id }) => ({ id, kind: 'reading' })),
+    })),
+  };
+  const topics = sourceCourse.topics.filter((topic) =>
+    topic.items.some((item) => item.kind === 'reading'),
   );
+  const topicIds = new Set(topics.map((topic) => topic.id));
+  for (const chapterId of Object.keys(presentation.chapters)) {
+    if (!topicIds.has(chapterId)) throw new Error(`Unknown course chapter ${chapterId}`);
+  }
+  for (const stop of [presentation.accent.c1, presentation.accent.c2]) {
+    if (!/^#[0-9a-f]{6}$/i.test(stop)) throw new Error(`Invalid course accent ${stop}`);
+  }
+  return {
+    courseId: sourceCourse.id,
+    title: sourceCourse.title,
+    summary: presentation.summary,
+    icon: sourceCourse.icon ?? icon,
+    accent: presentation.accent,
+    chapters: topics.map((topic) => {
+      const meta = presentation.chapters[topic.id];
+      return {
+        id: topic.id,
+        title: meta?.title ?? topic.title,
+        summary: meta?.summary ?? topic.summary ?? '',
+        description: meta?.description ?? '',
+        icon: meta?.icon ?? 'BookOpen',
+      };
+    }),
+  };
 }
 
 function normalizeQuizQuestion(raw, index, ownerId, topicId, topicTitle) {
@@ -36,6 +70,298 @@ function normalizeQuizQuestion(raw, index, ownerId, topicId, topicTitle) {
   };
 }
 
+function collectLessonArtifacts(unit, acc) {
+  const unitDefinitions = [];
+  const unitRules = [];
+  let minutesTotal = 0;
+
+  for (const lesson of unit.lessons ?? []) {
+    const minutes = Number.isFinite(lesson.estimatedMinutes) ? lesson.estimatedMinutes : 8;
+    minutesTotal += minutes;
+    const href = `items/${lesson.id}.html`;
+    acc.orderedItems.push({
+      id: lesson.id,
+      title: lesson.title,
+      kind: 'lesson',
+      topicId: unit.id,
+      topicTitle: unit.title,
+      href,
+      minutes,
+      prereqs: lesson.prereqs ?? [],
+    });
+
+    const book = lesson.book ?? {};
+    const notebook = lesson.notebookContent ?? {};
+    const definition = book.definition ?? notebook.definition;
+    const anatomy = book.anatomy ?? notebook.anatomy;
+    const comic = book.comic ?? lesson.notebookComic ?? notebook.comic;
+    const quizQuestions = book.quiz ?? notebook.quiz?.questions ?? [];
+    const keyPoints = (lesson.blocks ?? [])
+      .filter((b) => b.kind === 'keyPoints')
+      .flatMap((b) => b.points ?? []);
+    const labBlock = (lesson.blocks ?? []).find((b) => b.kind === 'code' && b.run);
+
+    acc.searchIndex.push({
+      id: lesson.id,
+      kind: 'lesson',
+      title: lesson.title,
+      summary: plainText(lesson.summary || definition?.keyword || ''),
+      keywords: [definition?.keyword ?? '', ...(lesson.tags ?? []), ...keyPoints.map(plainText)]
+        .filter(Boolean)
+        .join(' '),
+      href,
+      topicTitle: unit.title,
+    });
+
+    if (definition?.keyword) {
+      const key = definition.keyword.trim().toLowerCase();
+      const entry = {
+        id: slug(definition.keyword),
+        term: definition.keyword.trim(),
+        summary: plainText(lesson.summary || anatomy?.caption || lesson.title),
+        examples: [...(definition.examples ?? [])],
+        lessonId: lesson.id,
+        lessonTitle: lesson.title,
+        topicId: unit.id,
+        topicTitle: unit.title,
+        href,
+      };
+      if (!acc.glossaryMap.has(key)) acc.glossaryMap.set(key, entry);
+      unitDefinitions.push(entry);
+
+      acc.flashcards.push({
+        id: `fc-def-${lesson.id}`,
+        category: 'Definition',
+        topicId: unit.id,
+        topicTitle: unit.title,
+        front: `Define "${definition.keyword}" in the context of ${unit.title} and give an example.`,
+        back: `${plainText(lesson.summary || lesson.title)}\nExamples: ${(definition.examples ?? []).join(' · ')}`,
+        hint: lesson.title,
+        href,
+      });
+    }
+
+    if (anatomy?.lines?.length) {
+      const annotated = anatomy.lines.filter((line) => line.note);
+      if (annotated.length > 0) {
+        acc.flashcards.push({
+          id: `fc-anat-${lesson.id}`,
+          category: 'Code Anatomy',
+          topicId: unit.id,
+          topicTitle: unit.title,
+          front: `What role does \`${annotated[0].code.trim()}\` play in "${lesson.title}"?`,
+          back: `${plainText(annotated[0].note)}${anatomy.caption ? ` — ${plainText(anatomy.caption)}` : ''}`,
+          hint: anatomy.title || unit.title,
+          href,
+        });
+      }
+    }
+
+    if (comic?.panels?.length === 2) {
+      const [bad, good] = comic.panels;
+      acc.bugDrills.push({
+        id: `bug-${lesson.id}`,
+        title: comic.title || lesson.title,
+        topicId: unit.id,
+        topicTitle: unit.title,
+        lessonId: lesson.id,
+        lessonTitle: lesson.title,
+        href,
+        buggyBubble: plainText(bad.bubble),
+        buggyCode: bad.code,
+        buggyOutput: bad.output,
+        fixedBubble: plainText(good.bubble),
+        fixedCode: good.code,
+        fixedOutput: good.output,
+      });
+      acc.flashcards.push({
+        id: `fc-bug-${lesson.id}`,
+        category: 'Mistake & Fix',
+        topicId: unit.id,
+        topicTitle: unit.title,
+        front: `Spot the pitfall (${comic.title}):\n${bad.code}\nOutput: ${bad.output}`,
+        back: `${plainText(good.bubble)}\nFix:\n${good.code}\nOutput: ${good.output}`,
+        hint: plainText(bad.bubble),
+        href,
+      });
+    }
+
+    for (const point of keyPoints) {
+      unitRules.push({ text: plainText(point), lessonTitle: lesson.title, href });
+    }
+
+    quizQuestions.forEach((q, idx) => {
+      acc.examBank.push({
+        ...normalizeQuizQuestion(q, idx, lesson.id, unit.id, unit.title),
+        sourceKind: 'lesson-quiz',
+        href,
+      });
+    });
+
+    if (labBlock) {
+      acc.labsCatalog.push({
+        id: labBlock.id ?? `${lesson.id}-lab`,
+        lessonId: lesson.id,
+        lessonTitle: lesson.title,
+        topicId: unit.id,
+        topicTitle: unit.title,
+        href,
+        lang: labBlock.lang ?? 'text',
+        caption: plainText(labBlock.caption ?? lesson.title),
+        code: labBlock.code,
+        stdin: labBlock.run.stdin ?? '',
+        expectedStdout: labBlock.run.expectedStdout ?? '',
+        challenge: plainText(labBlock.run.challenge ?? ''),
+      });
+    }
+  }
+
+  return { unitDefinitions, unitRules, minutesTotal };
+}
+
+function collectProblemArtifacts(unit, memoryCards, acc) {
+  let minutesTotal = 0;
+  for (const problem of unit.problems ?? []) {
+    const minutes = Number.isFinite(problem.estimatedMinutes) ? problem.estimatedMinutes : 15;
+    minutesTotal += minutes;
+    const href = problem.ownedPage === false ? problem.externalHref : `items/${problem.id}.html`;
+    acc.orderedItems.push({
+      id: problem.id,
+      title: problem.title,
+      kind: 'problem',
+      topicId: unit.id,
+      topicTitle: unit.title,
+      href,
+      minutes,
+      prereqs: problem.prereqs ?? [],
+    });
+    acc.searchIndex.push({
+      id: problem.id,
+      kind: 'problem',
+      title: problem.title,
+      summary: plainText(problem.summary || problem.gist || ''),
+      keywords: `${problem.difficulty ?? ''} ${(problem.tags ?? []).join(' ')}`,
+      href,
+      topicTitle: unit.title,
+    });
+
+    const card = problem.memoryCard ?? memoryCards[problem.memoryCardId] ?? memoryCards[problem.id];
+    if (card?.recognitionCue && card?.invariant) {
+      acc.flashcards.push({
+        id: `fc-mc-${problem.id}`,
+        category: 'Pattern Recall',
+        topicId: unit.id,
+        topicTitle: unit.title,
+        front: `${problem.title} — Recognition cue:\n${plainText(card.recognitionCue)}`,
+        back: `Invariant: ${plainText(card.invariant)}\nMoves: ${(card.moves ?? []).map(plainText).join(' → ')}${card.pitfall ? `\nPitfall: ${plainText(card.pitfall)}` : ''}`,
+        hint: card.anchor ? plainText(card.anchor) : unit.title,
+        href,
+      });
+    }
+  }
+  return minutesTotal;
+}
+
+function collectCheckpointArtifacts(unit, acc) {
+  let minutesTotal = 0;
+  for (const checkpoint of unit.checkpoints ?? []) {
+    const minutes = Number.isFinite(checkpoint.estimatedMinutes) ? checkpoint.estimatedMinutes : 10;
+    minutesTotal += minutes;
+    const href = `items/${checkpoint.id}.html`;
+    acc.orderedItems.push({
+      id: checkpoint.id,
+      title: checkpoint.title,
+      kind: 'checkpoint',
+      topicId: unit.id,
+      topicTitle: unit.title,
+      href,
+      minutes,
+      prereqs: checkpoint.prereqs ?? [],
+    });
+    acc.searchIndex.push({
+      id: checkpoint.id,
+      kind: 'checkpoint',
+      title: checkpoint.title,
+      summary: plainText(checkpoint.summary || `${checkpoint.questions?.length ?? 0} graded questions`),
+      href,
+      topicTitle: unit.title,
+    });
+    (checkpoint.questions ?? []).forEach((q, idx) => {
+      acc.examBank.push({
+        ...normalizeQuizQuestion(q, idx, checkpoint.id, unit.id, unit.title),
+        sourceKind: checkpoint.drawCount ? 'quest' : 'checkpoint',
+        passPct: checkpoint.passPct ?? 100,
+        href,
+      });
+    });
+  }
+  return minutesTotal;
+}
+
+function appendToolkitArtifacts(courseId, toolkit, acc) {
+  if (!toolkit) return;
+  for (const deck of toolkit.referenceDecks ?? []) {
+    for (const card of deck.cards ?? []) {
+      const key = card.title.trim().toLowerCase();
+      if (!acc.glossaryMap.has(key)) {
+        acc.glossaryMap.set(key, {
+          id: slug(card.id || card.title),
+          term: card.title,
+          summary: card.rules?.[0] ?? deck.summary,
+          examples: [card.signature, card.complexity].filter(Boolean),
+          lessonId: card.itemId ?? '',
+          lessonTitle: deck.title,
+          topicId: deck.id,
+          topicTitle: card.category || deck.title,
+          href: card.itemId ? `items/${card.itemId}.html` : 'workbench.html#reference',
+        });
+      }
+      acc.flashcards.push({
+        id: `fc-ref-${card.id}`,
+        category: 'Domain Reference',
+        topicId: deck.id,
+        topicTitle: card.category || deck.title,
+        front: `${card.title}${card.signature ? ` (${card.signature})` : ''} — key invariant & complexity?`,
+        back: `${(card.rules ?? []).join(' · ')}${card.complexity ? `\nComplexity: ${card.complexity}` : ''}${card.gotcha ? `\nGotcha: ${card.gotcha}` : ''}`,
+        hint: card.category || deck.title,
+        href: 'workbench.html#reference',
+      });
+    }
+  }
+  acc.searchIndex.push({
+    id: `${courseId}-workbench`,
+    kind: 'tool',
+    title: `${toolkit.title} (Interactive Workbench)`,
+    summary: toolkit.subtitle,
+    keywords: [
+      toolkit.decisionTree?.title,
+      ...(toolkit.calculators ?? []).map((c) => c.title),
+      ...(toolkit.comparisonMatrices ?? []).map((m) => m.title),
+      ...(toolkit.idiomTranslators ?? []).map((t) => t.title),
+      ...(toolkit.memoryInspectors ?? []).map((m) => m.title),
+      ...(toolkit.refactorClinics ?? []).map((r) => r.title),
+    ]
+      .filter(Boolean)
+      .join(' '),
+    href: 'workbench.html',
+    topicTitle: 'Workbench',
+  });
+}
+
+function countToolkitTools(toolkit) {
+  if (!toolkit) return 0;
+  return (
+    1 +
+    (toolkit.calculators?.length ?? 0) +
+    (toolkit.comparisonMatrices?.length ?? 0) +
+    (toolkit.idiomTranslators?.length ?? 0) +
+    (toolkit.memoryInspectors?.length ?? 0) +
+    (toolkit.refactorClinics?.length ?? 0) +
+    (toolkit.referenceDecks?.length ?? 0) +
+    ((toolkit.realWorldScenarios?.length ?? 0) > 0 ? 1 : 0)
+  );
+}
+
 export function compileNormalizedStudyData({
   courseId,
   courseTitle,
@@ -44,25 +370,23 @@ export function compileNormalizedStudyData({
   memoryCards = {},
   toolkit = null,
 }) {
-  const flashcards = [];
-  const glossaryMap = new Map();
-  const cheatSections = [];
-  const bugDrills = [];
-  const examBank = [];
-  const labsCatalog = [];
-  const roadmap = [];
-  const searchIndex = [];
-  const orderedItems = [];
+  const acc = {
+    flashcards: [],
+    glossaryMap: new Map(),
+    cheatSections: [],
+    bugDrills: [],
+    examBank: [],
+    labsCatalog: [],
+    roadmap: [],
+    searchIndex: [],
+    orderedItems: [],
+  };
 
   for (const unit of units) {
     const unitLessons = unit.lessons ?? [];
     const unitProblems = unit.problems ?? [];
     const unitCheckpoints = unit.checkpoints ?? [];
-    const unitDefinitions = [];
-    const unitRules = [];
-    let estimatedMinutes = 0;
-
-    searchIndex.push({
+    acc.searchIndex.push({
       id: unit.id,
       kind: 'topic',
       title: unit.title,
@@ -71,232 +395,24 @@ export function compileNormalizedStudyData({
       topicTitle: unit.title,
     });
 
-    for (const lesson of unitLessons) {
-      const minutes = Number.isFinite(lesson.estimatedMinutes) ? lesson.estimatedMinutes : 8;
-      estimatedMinutes += minutes;
-      const href = `items/${lesson.id}.html`;
-      orderedItems.push({
-        id: lesson.id,
-        title: lesson.title,
-        kind: 'lesson',
-        topicId: unit.id,
-        topicTitle: unit.title,
-        href,
-        minutes,
-        prereqs: lesson.prereqs ?? [],
-      });
+    const lessonResult = collectLessonArtifacts(unit, acc);
+    const estimatedMinutes =
+      lessonResult.minutesTotal +
+      collectProblemArtifacts(unit, memoryCards, acc) +
+      collectCheckpointArtifacts(unit, acc);
 
-      const book = lesson.book ?? {};
-      const notebook = lesson.notebookContent ?? {};
-      const definition = book.definition ?? notebook.definition;
-      const anatomy = book.anatomy ?? notebook.anatomy;
-      const comic = book.comic ?? lesson.notebookComic ?? notebook.comic;
-      const quizQuestions = book.quiz ?? notebook.quiz?.questions ?? [];
-      const keyPoints = (lesson.blocks ?? [])
-        .filter((b) => b.kind === 'keyPoints')
-        .flatMap((b) => b.points ?? []);
-      const labBlock = (lesson.blocks ?? []).find((b) => b.kind === 'code' && b.run);
-
-      searchIndex.push({
-        id: lesson.id,
-        kind: 'lesson',
-        title: lesson.title,
-        summary: plainText(lesson.summary || definition?.keyword || ''),
-        keywords: [
-          definition?.keyword ?? '',
-          ...(lesson.tags ?? []),
-          ...keyPoints.map(plainText),
-        ]
-          .filter(Boolean)
-          .join(' '),
-        href,
-        topicTitle: unit.title,
-      });
-
-      if (definition?.keyword) {
-        const key = definition.keyword.trim().toLowerCase();
-        const entry = {
-          id: slug(definition.keyword),
-          term: definition.keyword.trim(),
-          summary: plainText(lesson.summary || anatomy?.caption || lesson.title),
-          examples: [...(definition.examples ?? [])],
-          lessonId: lesson.id,
-          lessonTitle: lesson.title,
-          topicId: unit.id,
-          topicTitle: unit.title,
-          href,
-        };
-        if (!glossaryMap.has(key)) glossaryMap.set(key, entry);
-        unitDefinitions.push(entry);
-
-        flashcards.push({
-          id: `fc-def-${lesson.id}`,
-          category: 'Definition',
-          topicId: unit.id,
-          topicTitle: unit.title,
-          front: `Define "${definition.keyword}" in the context of ${unit.title} and give an example.`,
-          back: `${plainText(lesson.summary || lesson.title)}\nExamples: ${(definition.examples ?? []).join(' · ')}`,
-          hint: lesson.title,
-          href,
-        });
-      }
-
-      if (anatomy?.lines?.length) {
-        const annotated = anatomy.lines.filter((line) => line.note);
-        if (annotated.length > 0) {
-          flashcards.push({
-            id: `fc-anat-${lesson.id}`,
-            category: 'Code Anatomy',
-            topicId: unit.id,
-            topicTitle: unit.title,
-            front: `What role does \`${annotated[0].code.trim()}\` play in "${lesson.title}"?`,
-            back: `${plainText(annotated[0].note)}${anatomy.caption ? ` — ${plainText(anatomy.caption)}` : ''}`,
-            hint: anatomy.title || unit.title,
-            href,
-          });
-        }
-      }
-
-      if (comic?.panels?.length === 2) {
-        const [bad, good] = comic.panels;
-        bugDrills.push({
-          id: `bug-${lesson.id}`,
-          title: comic.title || lesson.title,
-          topicId: unit.id,
-          topicTitle: unit.title,
-          lessonId: lesson.id,
-          lessonTitle: lesson.title,
-          href,
-          buggyBubble: plainText(bad.bubble),
-          buggyCode: bad.code,
-          buggyOutput: bad.output,
-          fixedBubble: plainText(good.bubble),
-          fixedCode: good.code,
-          fixedOutput: good.output,
-        });
-        flashcards.push({
-          id: `fc-bug-${lesson.id}`,
-          category: 'Mistake & Fix',
-          topicId: unit.id,
-          topicTitle: unit.title,
-          front: `Spot the pitfall (${comic.title}):\n${bad.code}\nOutput: ${bad.output}`,
-          back: `${plainText(good.bubble)}\nFix:\n${good.code}\nOutput: ${good.output}`,
-          hint: plainText(bad.bubble),
-          href,
-        });
-      }
-
-      for (const point of keyPoints) {
-        unitRules.push({ text: plainText(point), lessonTitle: lesson.title, href });
-      }
-
-      quizQuestions.forEach((q, idx) => {
-        const normalized = normalizeQuizQuestion(q, idx, lesson.id, unit.id, unit.title);
-        examBank.push({ ...normalized, sourceKind: 'lesson-quiz', href });
-      });
-
-      if (labBlock) {
-        labsCatalog.push({
-          id: labBlock.id ?? `${lesson.id}-lab`,
-          lessonId: lesson.id,
-          lessonTitle: lesson.title,
-          topicId: unit.id,
-          topicTitle: unit.title,
-          href,
-          lang: labBlock.lang ?? 'text',
-          caption: plainText(labBlock.caption ?? lesson.title),
-          code: labBlock.code,
-          stdin: labBlock.run.stdin ?? '',
-          expectedStdout: labBlock.run.expectedStdout ?? '',
-          challenge: plainText(labBlock.run.challenge ?? ''),
-        });
-      }
-    }
-
-    for (const problem of unitProblems) {
-      const minutes = Number.isFinite(problem.estimatedMinutes) ? problem.estimatedMinutes : 15;
-      estimatedMinutes += minutes;
-      const href = problem.ownedPage === false ? problem.externalHref : `items/${problem.id}.html`;
-      orderedItems.push({
-        id: problem.id,
-        title: problem.title,
-        kind: 'problem',
-        topicId: unit.id,
-        topicTitle: unit.title,
-        href,
-        minutes,
-        prereqs: problem.prereqs ?? [],
-      });
-      searchIndex.push({
-        id: problem.id,
-        kind: 'problem',
-        title: problem.title,
-        summary: plainText(problem.summary || problem.gist || ''),
-        keywords: `${problem.difficulty ?? ''} ${(problem.tags ?? []).join(' ')}`,
-        href,
-        topicTitle: unit.title,
-      });
-
-      const card = problem.memoryCard ?? memoryCards[problem.memoryCardId] ?? memoryCards[problem.id];
-      if (card?.recognitionCue && card?.invariant) {
-        flashcards.push({
-          id: `fc-mc-${problem.id}`,
-          category: 'Pattern Recall',
-          topicId: unit.id,
-          topicTitle: unit.title,
-          front: `${problem.title} — Recognition cue:\n${plainText(card.recognitionCue)}`,
-          back: `Invariant: ${plainText(card.invariant)}\nMoves: ${(card.moves ?? []).map(plainText).join(' → ')}${card.pitfall ? `\nPitfall: ${plainText(card.pitfall)}` : ''}`,
-          hint: card.anchor ? plainText(card.anchor) : unit.title,
-          href,
-        });
-      }
-    }
-
-    for (const checkpoint of unitCheckpoints) {
-      const minutes = Number.isFinite(checkpoint.estimatedMinutes) ? checkpoint.estimatedMinutes : 10;
-      estimatedMinutes += minutes;
-      const href = `items/${checkpoint.id}.html`;
-      orderedItems.push({
-        id: checkpoint.id,
-        title: checkpoint.title,
-        kind: 'checkpoint',
-        topicId: unit.id,
-        topicTitle: unit.title,
-        href,
-        minutes,
-        prereqs: checkpoint.prereqs ?? [],
-      });
-      searchIndex.push({
-        id: checkpoint.id,
-        kind: 'checkpoint',
-        title: checkpoint.title,
-        summary: plainText(checkpoint.summary || `${checkpoint.questions?.length ?? 0} graded questions`),
-        href,
-        topicTitle: unit.title,
-      });
-      (checkpoint.questions ?? []).forEach((q, idx) => {
-        const normalized = normalizeQuizQuestion(q, idx, checkpoint.id, unit.id, unit.title);
-        examBank.push({
-          ...normalized,
-          sourceKind: checkpoint.drawCount ? 'quest' : 'checkpoint',
-          passPct: checkpoint.passPct ?? 100,
-          href,
-        });
-      });
-    }
-
-    if (unitDefinitions.length > 0 || unitRules.length > 0) {
-      cheatSections.push({
+    if (lessonResult.unitDefinitions.length > 0 || lessonResult.unitRules.length > 0) {
+      acc.cheatSections.push({
         topicId: unit.id,
         topicTitle: unit.title,
         topicHref: unit.href,
         summary: plainText(unit.summary || unit.description || ''),
-        definitions: unitDefinitions,
-        rules: unitRules.slice(0, 18),
+        definitions: lessonResult.unitDefinitions,
+        rules: lessonResult.unitRules.slice(0, 18),
       });
     }
 
-    roadmap.push({
+    acc.roadmap.push({
       id: unit.id,
       title: unit.title,
       summary: plainText(unit.summary || unit.description || ''),
@@ -304,7 +420,8 @@ export function compileNormalizedStudyData({
       lessonCount: unitLessons.length,
       problemCount: unitProblems.length,
       checkpointCount: unitCheckpoints.length,
-      labCount: unitLessons.filter((l) => (l.blocks ?? []).some((b) => b.kind === 'code' && b.run)).length,
+      labCount: unitLessons.filter((l) => (l.blocks ?? []).some((b) => b.kind === 'code' && b.run))
+        .length,
       estimatedMinutes,
       itemIds: [
         ...unitLessons.map((l) => l.id),
@@ -314,57 +431,10 @@ export function compileNormalizedStudyData({
     });
   }
 
-  if (toolkit) {
-    for (const deck of toolkit.referenceDecks ?? []) {
-      for (const card of deck.cards ?? []) {
-        const key = card.title.trim().toLowerCase();
-        if (!glossaryMap.has(key)) {
-          glossaryMap.set(key, {
-            id: slug(card.id || card.title),
-            term: card.title,
-            summary: card.rules?.[0] ?? deck.summary,
-            examples: [card.signature, card.complexity].filter(Boolean),
-            lessonId: card.itemId ?? '',
-            lessonTitle: deck.title,
-            topicId: deck.id,
-            topicTitle: card.category || deck.title,
-            href: card.itemId ? `items/${card.itemId}.html` : 'workbench.html#reference',
-          });
-        }
-        flashcards.push({
-          id: `fc-ref-${card.id}`,
-          category: 'Domain Reference',
-          topicId: deck.id,
-          topicTitle: card.category || deck.title,
-          front: `${card.title}${card.signature ? ` (${card.signature})` : ''} — key invariant & complexity?`,
-          back: `${(card.rules ?? []).join(' · ')}${card.complexity ? `\nComplexity: ${card.complexity}` : ''}${card.gotcha ? `\nGotcha: ${card.gotcha}` : ''}`,
-          hint: card.category || deck.title,
-          href: 'workbench.html#reference',
-        });
-      }
-    }
-    searchIndex.push({
-      id: `${courseId}-workbench`,
-      kind: 'tool',
-      title: `${toolkit.title} (Interactive Workbench)`,
-      summary: toolkit.subtitle,
-      keywords: [
-        toolkit.decisionTree?.title,
-        ...(toolkit.calculators ?? []).map((c) => c.title),
-        ...(toolkit.comparisonMatrices ?? []).map((m) => m.title),
-        ...(toolkit.idiomTranslators ?? []).map((t) => t.title),
-        ...(toolkit.memoryInspectors ?? []).map((m) => m.title),
-        ...(toolkit.refactorClinics ?? []).map((r) => r.title),
-      ]
-        .filter(Boolean)
-        .join(' '),
-      href: 'workbench.html',
-      topicTitle: 'Workbench',
-    });
-  }
+  appendToolkitArtifacts(courseId, toolkit, acc);
 
-  const glossary = [...glossaryMap.values()].sort((a, b) => a.term.localeCompare(b.term));
-  const totalMinutes = roadmap.reduce((acc, r) => acc + r.estimatedMinutes, 0);
+  const glossary = [...acc.glossaryMap.values()].sort((a, b) => a.term.localeCompare(b.term));
+  const totalMinutes = acc.roadmap.reduce((sum, r) => sum + r.estimatedMinutes, 0);
 
   return {
     schema: 1,
@@ -372,41 +442,32 @@ export function compileNormalizedStudyData({
     courseTitle,
     courseSummary: plainText(courseSummary),
     stats: {
-      topics: roadmap.length,
-      lessons: roadmap.reduce((a, r) => a + r.lessonCount, 0),
-      problems: roadmap.reduce((a, r) => a + r.problemCount, 0),
-      checkpoints: roadmap.reduce((a, r) => a + r.checkpointCount, 0),
-      labs: labsCatalog.length,
-      flashcards: flashcards.length,
+      topics: acc.roadmap.length,
+      lessons: acc.roadmap.reduce((sum, r) => sum + r.lessonCount, 0),
+      problems: acc.roadmap.reduce((sum, r) => sum + r.problemCount, 0),
+      checkpoints: acc.roadmap.reduce((sum, r) => sum + r.checkpointCount, 0),
+      labs: acc.labsCatalog.length,
+      flashcards: acc.flashcards.length,
       glossaryTerms: glossary.length,
-      bugDrills: bugDrills.length,
-      examQuestions: examBank.length,
+      bugDrills: acc.bugDrills.length,
+      examQuestions: acc.examBank.length,
       estimatedMinutes: totalMinutes,
-      toolkitTools: toolkit
-        ? 1 +
-          (toolkit.calculators?.length ?? 0) +
-          (toolkit.comparisonMatrices?.length ?? 0) +
-          (toolkit.idiomTranslators?.length ?? 0) +
-          (toolkit.memoryInspectors?.length ?? 0) +
-          (toolkit.refactorClinics?.length ?? 0) +
-          (toolkit.referenceDecks?.length ?? 0) +
-          ((toolkit.realWorldScenarios?.length ?? 0) > 0 ? 1 : 0)
-        : 0,
+      toolkitTools: countToolkitTools(toolkit),
     },
-    flashcards,
+    flashcards: acc.flashcards,
     glossary,
     cheatsheet: {
       courseId,
       courseTitle,
-      sections: cheatSections,
+      sections: acc.cheatSections,
       referenceDecks: toolkit?.referenceDecks ?? [],
     },
-    bugDrills,
-    examBank,
-    labsCatalog,
-    roadmap,
-    orderedItems,
-    searchIndex,
+    bugDrills: acc.bugDrills,
+    examBank: acc.examBank,
+    labsCatalog: acc.labsCatalog,
+    roadmap: acc.roadmap,
+    orderedItems: acc.orderedItems,
+    searchIndex: acc.searchIndex,
     toolkit,
   };
 }
@@ -447,73 +508,76 @@ export function compilePackStudySuite({
   });
 }
 
-export function formatCheatSheetMarkdown(studyData) {
-  const lines = [
-    `# ${studyData.courseTitle} — Master Cheat Sheet`,
-    '',
-    studyData.courseSummary ? `> ${studyData.courseSummary}\n` : '',
-    `Topics: ${studyData.stats.topics} | Lessons: ${studyData.stats.lessons} | Practice: ${studyData.stats.problems} | Flashcards: ${studyData.stats.flashcards} | Glossary: ${studyData.stats.glossaryTerms}`,
-    '',
-  ];
-  for (const section of studyData.cheatsheet.sections) {
-    lines.push(`## ${section.topicTitle}`);
-    if (section.summary) lines.push('', section.summary);
-    if (section.definitions.length > 0) {
-      lines.push('', '### Core Definitions');
-      for (const def of section.definitions) {
-        const ex = def.examples.length ? ` (e.g., \`${def.examples.join('`, `')}\`)` : '';
-        lines.push(`- **${def.term}**: ${def.summary}${ex}`);
-      }
-    }
-    if (section.rules.length > 0) {
-      lines.push('', '### Key Invariants & Rules of Thumb');
-      for (const rule of section.rules) {
-        lines.push(`- ${rule.text}`);
-      }
-    }
-    lines.push('');
-  }
-  for (const deck of studyData.cheatsheet.referenceDecks ?? []) {
-    lines.push(`## ${deck.title}`, '', deck.summary, '');
-    for (const card of deck.cards ?? []) {
-      lines.push(`### ${card.title}${card.complexity ? ` — ${card.complexity}` : ''}`);
-      if (card.signature) lines.push(`\`${card.signature}\``);
-      for (const rule of card.rules ?? []) lines.push(`- ${rule}`);
-      if (card.gotcha) lines.push(`- **Gotcha:** ${card.gotcha}`);
-      lines.push('');
-    }
-  }
-  return `${lines.filter((line, i, arr) => !(line === '' && arr[i - 1] === '')).join('\n').trim()}\n`;
+/** Resolves navigation, checkpoint passPct marks, and normalized chapter summaries for a course pack. */
+export function buildCoursePackChapters({
+  curriculum,
+  pack,
+  presentation,
+  courseSource = null,
+  chapterCheckpoints = [],
+  icon = 'BookOpen',
+}) {
+  const [course] = curriculum.courses;
+  const navigation = resolvePackNavigation({ course, courseSource, presentation, icon });
+  const passPct = new Map(
+    [
+      ...(courseSource?.checkpoint ? [courseSource.checkpoint] : []),
+      ...chapterCheckpoints,
+    ].map(({ id, passPct: pct }) => [id, pct]),
+  );
+  const chaptersById = new Map(navigation.chapters.map((chapter) => [chapter.id, chapter]));
+  const problemsById = new Map((pack.problems ?? []).map(({ meta }) => [meta.id, meta.title]));
+  const mapCheckpoint = (checkpoint) =>
+    passPct.has(checkpoint.id) ? { ...checkpoint, passPct: passPct.get(checkpoint.id) } : checkpoint;
+
+  const reviewCurriculum = {
+    ...curriculum,
+    courses: curriculum.courses.map((entry) => ({
+      ...entry,
+      topics: entry.topics.map((topic) => ({
+        ...topic,
+        checkpoints: (topic.checkpoints ?? []).map(mapCheckpoint),
+      })),
+    })),
+  };
+
+  const chapters = course.topics.map((topic) => ({
+    id: topic.id,
+    title: chaptersById.get(topic.id)?.title ?? topic.title,
+    summary: chaptersById.get(topic.id)?.summary ?? topic.summary ?? '',
+    description: chaptersById.get(topic.id)?.description,
+    lessons: topic.lessons ?? [],
+    problems: (topic.problems ?? []).map((problem) => ({
+      ...problem,
+      title: problemsById.get(problem.id) ?? problem.id,
+    })),
+    checkpoints: (topic.checkpoints ?? []).map(mapCheckpoint),
+    labs: (topic.lessons ?? []).filter((lesson) =>
+      lesson.blocks.some((block) => block.kind === 'code' && block.run),
+    ).length,
+  }));
+
+  return { course, navigation, chapters, reviewCurriculum };
 }
 
-export function formatGlossaryMarkdown(studyData) {
-  const lines = [`# ${studyData.courseTitle} — A–Z Glossary (${studyData.glossary.length} terms)`, ''];
-  for (const entry of studyData.glossary) {
-    const ex = entry.examples?.length ? ` — Examples: \`${entry.examples.join('`, `')}\`` : '';
-    lines.push(`- **${entry.term}** (*${entry.topicTitle}*): ${entry.summary}${ex}`);
-  }
-  return `${lines.join('\n')}\n`;
-}
-
-export function formatAnkiTsv(studyData) {
-  const clean = (text) =>
-    String(text ?? '')
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('\t', '  ')
-      .replace(/\r\n?|\n/g, '<br>');
-  const rows = [
-    '#separator:tab',
-    '#html:true',
-    `#deck:${String(studyData.courseTitle ?? '').replace(/\s+/g, ' ').trim()}`,
-    ...studyData.flashcards.map((card) =>
-      [
-        clean(card.front),
-        clean(card.back),
-        clean(`${studyData.courseId} ${card.category.toLowerCase().replace(/\s+/g, '-')} ${card.topicId}`),
-      ].join('\t'),
-    ),
-  ];
-  return `${rows.join('\n')}\n`;
+/** Compiles the complete study suite directly from a TypeScript course pack's exports. */
+export function compileCoursePackStudySuite({
+  curriculum,
+  pack,
+  presentation,
+  courseSource = null,
+  chapterCheckpoints = [],
+  practice = [],
+  toolkit = null,
+  icon = 'BookOpen',
+}) {
+  const { course, chapters } = buildCoursePackChapters({
+    curriculum,
+    pack,
+    presentation,
+    courseSource,
+    chapterCheckpoints,
+    icon,
+  });
+  return compilePackStudySuite({ course, chapters, pack, practice, toolkit });
 }

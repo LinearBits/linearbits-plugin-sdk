@@ -288,6 +288,8 @@ export interface AuthoredChapterCheckpoint {
 }
 export interface ChapterCheckpointOptions {
     readonly defaultEstimatedMinutes?: number;
+    readonly language?: string;
+    readonly useQuestionCountAsMinutes?: boolean;
 }
 /** Appends each chapter checkpoint to its topic after that chapter's last lesson. */
 export declare function withChapterCheckpoints(curriculum: PackCurriculum, checkpoints: readonly AuthoredChapterCheckpoint[], options?: ChapterCheckpointOptions): PackCurriculum;
