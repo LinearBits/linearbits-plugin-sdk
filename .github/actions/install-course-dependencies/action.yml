@@ -1,0 +1,36 @@
+name: Install course dependencies
+description: Install a course's locked dependencies with the SDK built from this action's pinned source.
+runs:
+  using: composite
+  steps:
+    - name: Build and install the pinned SDK
+      shell: bash
+      run: |
+        set -euo pipefail
+        stage="$(mktemp -d "$RUNNER_TEMP/linearbits-course-dependencies.XXXXXX")"
+        trap 'rm -rf -- "$stage"' EXIT
+
+        if [[ -e "$GITHUB_WORKSPACE/node_modules" || -L "$GITHUB_WORKSPACE/node_modules" ]]; then
+          echo "Run this action before installing dependencies in the course checkout." >&2
+          exit 1
+        fi
+
+        mkdir "$stage/sdk" "$stage/course"
+        cp -R "$GITHUB_ACTION_PATH/../../.." "$stage/sdk/source"
+        (
+          cd "$stage/sdk/source"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npm pack --workspace @linearbits/plugin-sdk --pack-destination "$stage" --json > "$stage/pack.json"
+        )
+        archive="$(node -p 'require(process.argv[1])[0].filename' "$stage/pack.json")"
+
+        cp "$GITHUB_WORKSPACE/package.json" "$GITHUB_WORKSPACE/package-lock.json" "$GITHUB_WORKSPACE/.npmrc" "$stage/course/"
+        (
+          cd "$stage/course"
+          npm install --save-dev --package-lock-only --ignore-scripts --no-audit --no-fund "$stage/$archive"
+          npm ci --ignore-scripts --no-audit --no-fund
+          cp "$GITHUB_WORKSPACE/package.json" package.json
+          npm ls --depth=0
+        )
+        mv "$stage/course/node_modules" "$GITHUB_WORKSPACE/node_modules"
