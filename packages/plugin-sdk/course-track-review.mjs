@@ -510,6 +510,45 @@ export function prepareJsonTrackExports({ root, loadTrack }) {
   return studyData;
 }
 
+function loadTrackMemoryCards(read) {
+  const readObject = (file) => {
+    const value = read(file);
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error(`${file} must contain a JSON object`);
+    }
+    return value;
+  };
+  const index = readObject('src/practice/memory-card-index.json');
+  const ownersById = new Map();
+  const cards = [];
+  for (const [family, ids] of Object.entries(index)) {
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) {
+      throw new Error(`Memory card family "${family}" must list card IDs`);
+    }
+    const familyCards = readObject(`src/practice/memory-cards/${pathId(family)}.json`);
+    const listedIds = new Set(ids);
+    for (const id of ids) {
+      const owner = ownersById.get(id);
+      if (owner === family) throw new Error(`Memory card "${id}" is listed twice in "${family}"`);
+      if (owner !== undefined) {
+        throw new Error(`Memory card "${id}" is listed in both "${owner}" and "${family}"`);
+      }
+      if (!Object.hasOwn(familyCards, id)) {
+        throw new Error(`Memory card "${id}" is listed in "${family}" but missing from its file`);
+      }
+      ownersById.set(id, family);
+    }
+    for (const entry of Object.entries(familyCards)) {
+      const [id] = entry;
+      if (!listedIds.has(id)) {
+        throw new Error(`Memory card "${id}" is not listed in "${family}"`);
+      }
+      cards.push(entry);
+    }
+  }
+  return Object.fromEntries(cards);
+}
+
 /** Loads the standard JSON course-track review input layout used by Algorithms and Data Structures. */
 export function loadJsonTrackSuite(root) {
   const read = (relPath) => JSON.parse(readFileSync(join(root, relPath), 'utf8'));
@@ -527,12 +566,7 @@ export function loadJsonTrackSuite(root) {
     lessonGames: read('src/practice/lesson-games.json'),
     lessonStudy: read('src/practice/lesson-study.json'),
     toolkit: read('src/toolkit.json'),
-    memoryCards: Object.assign(
-      {},
-      ...Object.keys(read('src/practice/memory-card-index.json')).map((family) =>
-        read(`src/practice/memory-cards/${family}.json`),
-      ),
-    ),
+    memoryCards: loadTrackMemoryCards(read),
   };
 }
 
