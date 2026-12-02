@@ -1,15 +1,108 @@
-import { createServer } from 'node:http';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, extname, join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { servePreviewPages, writePreviewPages } from './course-preview-server.mjs';
 import { createCourseReviewManifest } from './course-review-manifest.mjs';
 import { chapterLink, reviewPages } from './course-review-site.mjs';
-import { compilePackStudySuite } from './course-study-compiler.mjs';
+import { buildCoursePackChapters, compilePackStudySuite } from './course-study-compiler.mjs';
 
 const START = '<!-- generated-syllabus:start -->';
 const END = '<!-- generated-syllabus:end -->';
 
 function markdownCell(value) {
   return value.replaceAll('|', '\\|').replace(/[\r\n]+/g, ' ');
+}
+
+function buildChaptersFromCurriculum(course, navigation, pack) {
+  const chaptersById = new Map(navigation.chapters.map((chapter) => [chapter.id, chapter]));
+  const problemsById = new Map((pack.problems ?? []).map(({ meta }) => [meta.id, meta.title]));
+  return course.topics.map((topic) => ({
+    id: topic.id,
+    title: chaptersById.get(topic.id)?.title ?? topic.title,
+    summary: chaptersById.get(topic.id)?.summary ?? topic.summary ?? '',
+    description: chaptersById.get(topic.id)?.description,
+    lessons: topic.lessons ?? [],
+    problems: topic.problems.map((problem) => ({
+      ...problem,
+      title: problemsById.get(problem.id) ?? problem.id,
+    })),
+    checkpoints: topic.checkpoints ?? [],
+    labs: (topic.lessons ?? []).filter((lesson) =>
+      lesson.blocks.some((block) => block.kind === 'code' && block.run),
+    ).length,
+  }));
+}
+
+function writeBuildArtifacts({ root, manifest, pack, curriculum, chapters, navigation, practice, references, toolkit }) {
+  const reviewFile = manifest.exports?.['./review'];
+  writeFileSync(
+    join(root, 'dist', 'navigation.js'),
+    `export default ${JSON.stringify(navigation)};\n`,
+  );
+  writeFileSync(
+    join(root, 'dist', 'navigation.d.ts'),
+    "import type { CoursePackNavigation } from '@linearbits/plugin-sdk/course-authoring';\n" +
+      'declare const navigation: CoursePackNavigation;\nexport default navigation;\n',
+  );
+  if (reviewFile === './dist/course-review.json') {
+    writeFileSync(
+      join(root, reviewFile),
+      `${JSON.stringify(createCourseReviewManifest({ pack, curriculum, practice, references }), null, 2)}\n`,
+    );
+  }
+  const [course] = curriculum.courses;
+  const studyData = compilePackStudySuite({ course, chapters, pack, practice, toolkit });
+  const optionalJsonExports = [
+    ['./cheatsheet', studyData.cheatsheet],
+    ['./flashcards', studyData.flashcards],
+    ['./glossary', studyData.glossary],
+    ...(toolkit ? [['./toolkit-manifest', toolkit]] : []),
+  ];
+  for (const [exportKey, payload] of optionalJsonExports) {
+    const relOut = manifest.exports?.[exportKey];
+    if (typeof relOut === 'string' && relOut.startsWith('./dist/') && relOut.endsWith('.json')) {
+      writeFileSync(join(root, relOut), `${JSON.stringify(payload, null, 2)}\n`);
+    }
+  }
+}
+
+function syncReadmeSyllabus({ root, manifest, pack, curriculum, chapters, practice, references, stats, mode }) {
+  const file = join(root, 'README.md');
+  const readme = readFileSync(file, 'utf8');
+  const start = readme.indexOf(START);
+  const end = readme.indexOf(END, start + START.length);
+  if (start < 0 || end < 0) throw new Error('README syllabus markers are missing.');
+  const [course] = curriculum.courses;
+  const rows = chapters.map(
+    (chapter) =>
+      `| [${markdownCell(chapter.title)}](${chapterLink('https://linearbits.com', course.id, chapter.id)}) | ${chapter.lessons.length} | ${chapter.labs} | ${chapter.problems.length} | ${chapter.checkpoints.length} |`,
+  );
+  const generated = [
+    START,
+    '',
+    '## Syllabus',
+    '',
+    `v${pack.version} · ${stats}`,
+    '',
+    '| Chapter | Lessons | Labs | Practice problems | Checkpoints |',
+    '| --- | ---: | ---: | ---: | ---: |',
+    ...rows,
+    '',
+    END,
+  ].join('\n');
+  const next = readme.slice(0, start) + generated + readme.slice(end + END.length);
+  if (mode === 'docs') {
+    writeFileSync(file, next);
+    return;
+  }
+  if (next !== readme) throw new Error('README syllabus is stale. Run npm run docs:build.');
+  const reviewFile = manifest.exports?.['./review'];
+  if (reviewFile === './dist/course-review.json') {
+    const actual = JSON.parse(readFileSync(join(root, reviewFile), 'utf8'));
+    const expected = createCourseReviewManifest({ pack, curriculum, practice, references });
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      throw new Error('Course review is stale. Run npm run build.');
+    }
+  }
 }
 
 export function prepareCoursePages({
@@ -26,7 +119,6 @@ export function prepareCoursePages({
   mode = 'build',
 }) {
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  const reviewFile = manifest.exports?.['./review'];
   if (
     pack.version !== manifest.version ||
     curriculum.version !== pack.version ||
@@ -36,24 +128,8 @@ export function prepareCoursePages({
   ) {
     throw new Error('Package, course, and navigation must describe the same release.');
   }
-  const course = curriculum.courses[0];
-  const chaptersById = new Map(navigation.chapters.map((chapter) => [chapter.id, chapter]));
-  const problemsById = new Map((pack.problems ?? []).map(({ meta }) => [meta.id, meta.title]));
-  const chapters = course.topics.map((topic) => ({
-    id: topic.id,
-    title: chaptersById.get(topic.id)?.title ?? topic.title,
-    summary: chaptersById.get(topic.id)?.summary ?? topic.summary ?? '',
-    description: chaptersById.get(topic.id)?.description,
-    lessons: topic.lessons ?? [],
-    problems: topic.problems.map((problem) => ({
-      ...problem,
-      title: problemsById.get(problem.id) ?? problem.id,
-    })),
-    checkpoints: topic.checkpoints ?? [],
-    labs: (topic.lessons ?? []).filter((lesson) =>
-      lesson.blocks.some((block) => block.kind === 'code' && block.run),
-    ).length,
-  }));
+  const [course] = curriculum.courses;
+  const chapters = buildChaptersFromCurriculum(course, navigation, pack);
   const totals = chapters.reduce(
     (sum, chapter) => ({
       lessons: sum.lessons + chapter.lessons.length,
@@ -65,78 +141,19 @@ export function prepareCoursePages({
   );
 
   if (mode === 'build') {
-    writeFileSync(
-      join(root, 'dist', 'navigation.js'),
-      `export default ${JSON.stringify(navigation)};\n`,
-    );
-    writeFileSync(
-      join(root, 'dist', 'navigation.d.ts'),
-      "import type { CoursePackNavigation } from '@linearbits/plugin-sdk/course-authoring';\n" +
-        'declare const navigation: CoursePackNavigation;\nexport default navigation;\n',
-    );
-    if (reviewFile === './dist/course-review.json') {
-      writeFileSync(
-        join(root, reviewFile),
-        `${JSON.stringify(createCourseReviewManifest({ pack, curriculum, practice, references }), null, 2)}\n`,
-      );
-    }
-    const studyData = compilePackStudySuite({ course, chapters, pack, practice, toolkit });
-    const optionalJsonExports = [
-      ['./cheatsheet', studyData.cheatsheet],
-      ['./flashcards', studyData.flashcards],
-      ['./glossary', studyData.glossary],
-      ...(toolkit ? [['./toolkit-manifest', toolkit]] : []),
-    ];
-    for (const [exportKey, payload] of optionalJsonExports) {
-      const relOut = manifest.exports?.[exportKey];
-      if (typeof relOut === 'string' && relOut.startsWith('./dist/') && relOut.endsWith('.json')) {
-        writeFileSync(join(root, relOut), `${JSON.stringify(payload, null, 2)}\n`);
-      }
-    }
+    writeBuildArtifacts({ root, manifest, pack, curriculum, chapters, navigation, practice, references, toolkit });
     return;
   }
 
   const stats = `${totals.lessons} lessons · ${totals.labs} runnable labs · ${totals.problems} practice problems · ${totals.checkpoints} graded checkpoint${totals.checkpoints === 1 ? '' : 's'}`;
   if (mode === 'docs' || mode === 'check') {
-    const file = join(root, 'README.md');
-    const readme = readFileSync(file, 'utf8');
-    const start = readme.indexOf(START);
-    const end = readme.indexOf(END, start + START.length);
-    if (start < 0 || end < 0) throw new Error('README syllabus markers are missing.');
-    const rows = chapters.map(
-      (chapter) =>
-        `| [${markdownCell(chapter.title)}](${chapterLink('https://linearbits.com', course.id, chapter.id)}) | ${chapter.lessons.length} | ${chapter.labs} | ${chapter.problems.length} | ${chapter.checkpoints.length} |`,
-    );
-    const generated = [
-      START,
-      '',
-      '## Syllabus',
-      '',
-      `v${pack.version} · ${stats}`,
-      '',
-      '| Chapter | Lessons | Labs | Practice problems | Checkpoints |',
-      '| --- | ---: | ---: | ---: | ---: |',
-      ...rows,
-      '',
-      END,
-    ].join('\n');
-    const next = readme.slice(0, start) + generated + readme.slice(end + END.length);
-    if (mode === 'docs') {
-      writeFileSync(file, next);
-      return;
-    }
-    if (next !== readme) throw new Error('README syllabus is stale. Run npm run docs:build.');
-    if (reviewFile === './dist/course-review.json') {
-      const actual = JSON.parse(readFileSync(join(root, reviewFile), 'utf8'));
-      const expected = createCourseReviewManifest({ pack, curriculum, practice, references });
-      if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-        throw new Error('Course review is stale. Run npm run build.');
-      }
-    }
+    syncReadmeSyllabus({ root, manifest, pack, curriculum, chapters, practice, references, stats, mode });
+    if (mode === 'docs') return;
   }
 
-  if (!['preview', 'site', 'check'].includes(mode))
+  if (!['preview', 'site', 'check'].includes(mode)) {
     throw new Error(`Unknown course page mode: ${mode}`);
+  }
   const pages = reviewPages({
     course,
     chapters,
@@ -152,42 +169,50 @@ export function prepareCoursePages({
   });
   if (mode === 'check') return;
 
-  const previewDir = join(root, 'preview');
-  for (const [path, content] of pages) {
-    const target = join(previewDir, path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, content);
-  }
+  const previewDir = writePreviewPages(root, pages);
   if (mode === 'site') {
     console.log(`Course pages: ${join(previewDir, 'index.html')}`);
     return;
   }
-  const port = Number(process.env.LINEAR_COURSE_PREVIEW_PORT || '4173');
-  if (!Number.isInteger(port) || port < 1024 || port > 65535)
-    throw new Error('Invalid preview port.');
-  const server = createServer((request, response) => {
-    const path = request.url.split('?')[0].slice(1) || 'index.html';
-    const content = pages.get(path);
-    if (!content) {
-      response.writeHead(404).end('Page not found');
-      return;
-    }
-    response
-      .writeHead(200, {
-        'Content-Type': mediaTypes[extname(path)] ?? 'application/octet-stream',
-        'Cache-Control': 'no-store',
-        'X-Content-Type-Options': 'nosniff',
-      })
-      .end(content);
-  });
-  server.listen(port, '127.0.0.1', () => console.log(`Course syllabus: http://127.0.0.1:${port}`));
+  servePreviewPages(pages, { label: 'Course syllabus' });
 }
 
-const mediaTypes = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
-  '.ttf': 'font/ttf',
-};
+/** High-level entrypoint for TypeScript course packs to build exports, docs, and static study sites. */
+export function prepareCoursePackPages({
+  root,
+  pack,
+  curriculum,
+  presentation,
+  courseSource = null,
+  chapterCheckpoints = [],
+  practice = [],
+  references = {},
+  toolkit = null,
+  icon = 'BookOpen',
+  math,
+  mathAssets = {},
+  appOrigin,
+  mode = process.argv[2] ?? 'build',
+}) {
+  const { navigation, reviewCurriculum } = buildCoursePackChapters({
+    curriculum,
+    pack,
+    presentation,
+    courseSource,
+    chapterCheckpoints,
+    icon,
+  });
+  return prepareCoursePages({
+    root,
+    pack,
+    curriculum: reviewCurriculum,
+    navigation,
+    practice,
+    references,
+    toolkit,
+    math,
+    mathAssets,
+    appOrigin,
+    mode,
+  });
+}

@@ -68,6 +68,31 @@ describe('module fields', () => {
     expect(registry.packs.map((p) => p.id)).toEqual(['beta', 'zeta', 'alpha']);
   });
 
+  it('builds and checks chains of thousands of dependencies without recursion', () => {
+    const count = 6000;
+    const id = (index: number) => `test${String(index).padStart(4, '0')}`;
+    const registry = buildPluginRegistry(
+      Array.from({ length: count }, (_, i) =>
+        entry(pack(id(i), i + 1 < count ? { requires: [id(i + 1)] } : {})),
+      ),
+    );
+    expect(registry.packs).toHaveLength(count);
+    expect(registry.packs[0]?.id).toBe(id(count - 1));
+    expect(registry.packs[count - 1]?.id).toBe(id(0));
+    expect(registry.isPackActive(id(0), () => true)).toBe(true);
+  });
+
+  it('keeps the validated dependencies when a caller edits the input manifest', () => {
+    const requires = ['dependency'];
+    const registry = buildPluginRegistry([
+      entry(pack('consumer', { requires })),
+      entry(pack('dependency')),
+    ]);
+    requires.push('missing');
+    expect(registry.isPackActive('consumer', () => true)).toBe(true);
+    expect(registry.packs.find((item) => item.id === 'consumer')?.requires).toEqual(['dependency']);
+  });
+
   it('treats a host module ID as unknown without the host catalog', () => {
     expect(() => buildPluginRegistry([entry(pack('invoices', { requires: ['billing'] }))])).toThrow(
       'requires "billing", which is not installed',

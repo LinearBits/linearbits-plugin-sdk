@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { posix } from 'node:path';
+import { validateHtmlLinks } from './course-preview-server.mjs';
 import {
   checkpointContent,
   escapeHtml,
@@ -191,16 +191,6 @@ export function reviewPages({
       writeItemPage(checkpoint, 'checkpoint', checkpointContent(checkpoint, math));
     }
   }
-  for (const [path, html] of pages) {
-    if (!path.endsWith('.html')) continue;
-    for (const [, link] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-      if (link.startsWith('#') || /^https?:/.test(link)) continue;
-      const cleanLink = link.split('#')[0];
-      if (!cleanLink) continue;
-      if (!pages.has(posix.normalize(posix.join(posix.dirname(path), cleanLink)))) {
-        throw new Error(`${path} links to missing course page: ${link}`);
-      }
-    }
-  }
+  validateHtmlLinks(pages);
   return pages;
 }

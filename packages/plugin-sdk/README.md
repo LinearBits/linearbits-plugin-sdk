@@ -12,8 +12,12 @@ Licensed under **MIT** (`LICENSE`) so community contributors and standalone cour
 | `@linearbits/plugin-sdk/ui` | Token-bound UI primitives (`ExtCard`, `ExtButton`, `ExtBadge`, `ExtCallout`, `ExtInput`, `ExtTextarea`, `ExtSelect`, `ExtTabs`, `ExtEmptyState`, `ExtStatTile`) |
 | `@linearbits/plugin-sdk/testing` | In-memory host harness (`createTestExtensionHost`, `createExtensionTestWrapper`, `assertValidPluginPack`) |
 | `@linearbits/plugin-sdk/course-authoring` | Structured curriculum, topic, checkpoint, and `PackLessonBook` builders for external course packs |
-| `@linearbits/plugin-sdk/course-practice` | Runnable practice lab and `withCourseLessonStudy` helpers |
+| `@linearbits/plugin-sdk/course-toolkit` | Typed workbench schema and validator (`defineCourseToolkit`, `validateCourseToolkit`) |
+| `@linearbits/plugin-sdk/course-practice` | Runnable practice lab, replay, and `withCourseLessonStudy` helpers |
 | `@linearbits/plugin-sdk/micro-coding-authoring` | Micro-coding drill authoring utilities |
+| `@linearbits/plugin-sdk/course-pages` | Standalone course review site & study export builders (`prepareCoursePages`, `prepareCoursePackPages`) |
+| `@linearbits/plugin-sdk/course-track-review` | JSON-track study suite compiler, review site builder, and CLI runner |
+| `@linearbits/plugin-sdk/course-cli` | Terminal study & audit CLI (`runCourseCli`, `runCoursePackCli`) |
 
 ## Minimal pack example
 

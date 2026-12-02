@@ -69,62 +69,32 @@ export function buildModuleRegistry(
       throw new Error(
         `${source}: pack ID "${pack.id}" is reserved by the host's "${pack.id}" module`,
       );
-    claim('pack', pack.id, source);
-    // A pack owns IDs under ext-<pack-id>-, so "foo" would also own "foo-bar"'s.
-    for (const [key, owner] of owners) {
-      if (!key.startsWith('pack:')) continue;
-      const other = key.slice('pack:'.length);
-      if (other !== pack.id && (other.startsWith(`${pack.id}-`) || pack.id.startsWith(`${other}-`)))
-        throw new Error(
-          `${source}: pack "${pack.id}" overlaps pack "${other}" from ${owner}; one pack ID must not start with the other's ID and a hyphen`,
-        );
-    }
-    const animationIds = new Set((pack.problems ?? []).map(({ meta }) => meta.id));
-    for (const problem of pack.problems ?? []) claim('animation', problem.meta.id, source);
-    for (const variant of pack.variants ?? []) {
-      claim('variant group', variant.problemId, source);
-      for (const id of variant.animations) {
-        if (!animationIds.has(id))
-          throw new Error(
-            `${source}: variant "${variant.problemId}" references undeclared animation "${id}"`,
-          );
-        claim('variant animation', id, source);
-      }
-    }
-    for (const panel of pack.panels ?? []) claim('panel', panel.id, source);
-    for (const tab of pack.settingsTabs ?? []) claim('settings tab', tab.id, source);
-    for (const flag of pack.featureFlags ?? []) claim('feature flag', flag.key, source);
-    for (const module of pack.adminModules ?? []) {
-      claim('admin module', module.id, source);
-      claim('admin path', module.path, source);
-    }
-    for (const page of pack.pages ?? []) {
-      claim('page', page.id, source);
-      claim('page path', page.path, source);
-    }
-    for (const hook of pack.hooks ?? []) claim('hook', hook.id, source);
-    for (const item of pack.navItems ?? []) claim('nav item', item.id, source);
-    for (const cmd of pack.commands ?? []) claim('command', cmd.id, source);
-    for (const provider of pack.searchProviders ?? [])
-      claim('search provider', provider.id, source);
-    for (const action of pack.studioActions ?? []) claim('studio action', action.id, source);
-    for (const shortcut of pack.shortcuts ?? []) {
-      claim('shortcut', shortcut.id, source);
-      claim('shortcut keys', shortcut.keys.toLowerCase(), source);
-    }
-    for (const language of pack.languages ?? []) {
-      for (const id of [language.id, ...(language.aliases ?? [])]) {
-        claim('language', id, source);
-        languages.set(id, language);
-      }
-    }
-    packs.set(pack.id, Object.freeze({ ...pack }));
+    registerPackClaims(pack, source, claim, languages);
+    packs.set(
+      pack.id,
+      Object.freeze({
+        ...pack,
+        ...(pack.requires === undefined ? {} : { requires: Object.freeze([...pack.requires]) }),
+      }),
+    );
   }
 
+  const packIDs = [...packs.keys()].sort();
+  const sourceOf = (id: string) => owners.get(`pack:${id}`) ?? id;
+  // Namespaces with the shorter ID followed by a hyphen sort together.
+  for (let i = 1; i < packIDs.length; i += 1) {
+    const other = packIDs[i - 1]!;
+    const id = packIDs[i]!;
+    if (id.startsWith(`${other}-`)) {
+      throw new Error(
+        `${sourceOf(id)}: pack "${id}" overlaps pack "${other}" from ${sourceOf(other)}; one pack ID must not start with the other's ID and a hyphen`,
+      );
+    }
+  }
   const languageList = Object.freeze([
     ...new Map([...languages.values()].map((adapter) => [adapter.id, adapter])).values(),
   ]);
-  const ordered = orderByRequires(packs, host, (id) => owners.get(`pack:${id}`) ?? id);
+  const ordered = orderByRequires(packs, host, sourceOf);
 
   return {
     /** Every pack, each listed after the packs it `requires`. */
@@ -138,9 +108,57 @@ export function buildModuleRegistry(
      * every pack it requires is active. Contribution-level flags are separate.
      */
     isPackActive(id: string, isFlagEnabled: (key: string) => boolean): boolean {
-      return packIsActive(id, packs, host, isFlagEnabled, new Map());
+      return packIsActive(id, packs, host, isFlagEnabled);
     },
   };
+}
+
+function registerPackClaims(
+  pack: LinearPadPluginPack,
+  source: string,
+  claim: (kind: string, id: string, source: string) => void,
+  languages: Map<string, LanguageAdapterSpec>,
+): void {
+  claim('pack', pack.id, source);
+  const animationIds = new Set((pack.problems ?? []).map(({ meta }) => meta.id));
+  for (const problem of pack.problems ?? []) claim('animation', problem.meta.id, source);
+  for (const variant of pack.variants ?? []) {
+    claim('variant group', variant.problemId, source);
+    for (const id of variant.animations) {
+      if (!animationIds.has(id))
+        throw new Error(
+          `${source}: variant "${variant.problemId}" references undeclared animation "${id}"`,
+        );
+      claim('variant animation', id, source);
+    }
+  }
+  for (const panel of pack.panels ?? []) claim('panel', panel.id, source);
+  for (const tab of pack.settingsTabs ?? []) claim('settings tab', tab.id, source);
+  for (const flag of pack.featureFlags ?? []) claim('feature flag', flag.key, source);
+  for (const module of pack.adminModules ?? []) {
+    claim('admin module', module.id, source);
+    claim('admin path', module.path, source);
+  }
+  for (const page of pack.pages ?? []) {
+    claim('page', page.id, source);
+    claim('page path', page.path, source);
+  }
+  for (const hook of pack.hooks ?? []) claim('hook', hook.id, source);
+  for (const item of pack.navItems ?? []) claim('nav item', item.id, source);
+  for (const cmd of pack.commands ?? []) claim('command', cmd.id, source);
+  for (const provider of pack.searchProviders ?? [])
+    claim('search provider', provider.id, source);
+  for (const action of pack.studioActions ?? []) claim('studio action', action.id, source);
+  for (const shortcut of pack.shortcuts ?? []) {
+    claim('shortcut', shortcut.id, source);
+    claim('shortcut keys', shortcut.keys.toLowerCase(), source);
+  }
+  for (const language of pack.languages ?? []) {
+    for (const id of [language.id, ...(language.aliases ?? [])]) {
+      claim('language', id, source);
+      languages.set(id, language);
+    }
+  }
 }
 
 function packIsActive(
@@ -148,22 +166,37 @@ function packIsActive(
   packs: ReadonlyMap<string, LinearPadPluginPack>,
   host: ReadonlyMap<string, HostModuleSpec>,
   isFlagEnabled: (key: string) => boolean,
-  memo: Map<string, boolean>,
 ): boolean {
-  const cached = memo.get(id);
-  if (cached !== undefined) return cached;
-  const hostModule = host.get(id);
-  if (hostModule) return isFlagEnabled(hostModule.flag);
-  const pack = packs.get(id);
-  // orderByRequires already rejected cycles, so this recursion terminates.
-  const active =
-    !!pack &&
-    (!pack.flag || isFlagEnabled(pack.flag)) &&
-    (pack.requires ?? []).every((required) =>
-      packIsActive(required, packs, host, isFlagEnabled, memo),
-    );
-  memo.set(id, active);
-  return active;
+  const memo = new Map<string, boolean>();
+  const stack: { id: string; requires: readonly string[]; next: number }[] = [];
+  let current = id;
+  for (;;) {
+    let active = memo.get(current);
+    if (active === undefined) {
+      const hostModule = host.get(current);
+      const pack = packs.get(current);
+      active = hostModule
+        ? isFlagEnabled(hostModule.flag)
+        : Boolean(pack && (!pack.flag || isFlagEnabled(pack.flag)));
+      const requires = pack?.requires;
+      if (active && requires?.length) {
+        stack.push({ id: current, requires, next: 1 });
+        current = requires[0]!;
+        continue;
+      }
+      memo.set(current, active);
+    }
+
+    const parent = stack[stack.length - 1];
+    if (!parent) return active;
+    if (active && parent.next < parent.requires.length) {
+      current = parent.requires[parent.next++]!;
+      continue;
+    }
+    stack.pop();
+    memo.set(parent.id, active);
+    current = parent.id;
+  }
 }
 
 /**
@@ -177,26 +210,39 @@ function orderByRequires(
 ): LinearPadPluginPack[] {
   const out: LinearPadPluginPack[] = [];
   const state = new Map<string, 'visiting' | 'done'>();
-  const visit = (pack: LinearPadPluginPack, path: readonly string[]) => {
-    const seen = state.get(pack.id);
-    if (seen === 'done') return;
-    if (seen === 'visiting') {
-      const cycle = [...path.slice(path.indexOf(pack.id)), pack.id].join(' → ');
-      throw new Error(`${sourceOf(pack.id)}: pack requires form a cycle (${cycle})`);
-    }
+  const stack: { pack: LinearPadPluginPack; next: number }[] = [];
+  const visit = (pack: LinearPadPluginPack) => {
     state.set(pack.id, 'visiting');
-    for (const required of pack.requires ?? []) {
+    stack.push({ pack, next: 0 });
+  };
+  for (const root of packs.values()) {
+    if (state.has(root.id)) continue;
+    visit(root);
+    while (stack.length > 0) {
+      const frame = stack[stack.length - 1]!;
+      const pack = frame.pack;
+      const required = pack.requires?.[frame.next++];
+      if (required === undefined) {
+        stack.pop();
+        state.set(pack.id, 'done');
+        out.push(pack);
+        continue;
+      }
       if (host.has(required)) continue;
+      const seen = state.get(required);
+      if (seen === 'done') continue;
+      if (seen === 'visiting') {
+        const start = stack.findIndex(({ pack }) => pack.id === required);
+        const cycle = [...stack.slice(start).map(({ pack }) => pack.id), required].join(' → ');
+        throw new Error(`${sourceOf(required)}: pack requires form a cycle (${cycle})`);
+      }
       const dependency = packs.get(required);
       if (!dependency)
         throw new Error(
           `${sourceOf(pack.id)}: pack "${pack.id}" requires "${required}", which is not installed`,
         );
-      visit(dependency, [...path, pack.id]);
+      visit(dependency);
     }
-    state.set(pack.id, 'done');
-    out.push(pack);
-  };
-  for (const pack of packs.values()) visit(pack, []);
+  }
   return out;
 }

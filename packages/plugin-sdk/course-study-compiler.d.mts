@@ -22,6 +22,13 @@ export interface StudySuiteData extends Record<string, unknown> {
 
 export function compileNormalizedStudyData(input: Record<string, unknown>): StudySuiteData;
 export function compilePackStudySuite(input: Record<string, unknown>): StudySuiteData;
+export function buildCoursePackChapters(input: Record<string, unknown>): {
+  course: Record<string, unknown>;
+  navigation: Record<string, unknown>;
+  chapters: Record<string, unknown>[];
+  reviewCurriculum: Record<string, unknown>;
+};
+export function compileCoursePackStudySuite(input: Record<string, unknown>): StudySuiteData;
 export function formatCheatSheetMarkdown(studyData: StudySuiteData): string;
 export function formatGlossaryMarkdown(studyData: StudySuiteData): string;
 export function formatAnkiTsv(studyData: StudySuiteData): string;

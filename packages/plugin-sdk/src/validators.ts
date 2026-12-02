@@ -1,5 +1,14 @@
 import { isExtensionEventType, SUPPORTED_API_VERSIONS } from './contract.js';
 import { validateLanguageAdapterExtras, validatePluginPackContributions } from './contributions.js';
+import {
+  FLAG_KEY_PATTERN,
+  isNonEmptyString as nonempty,
+  isPlainObject as object,
+  isValidId as validId,
+  PAGE_PATH_PATTERN,
+  toValidationResult as result,
+  validateEntryList as validateList,
+} from './validationHelpers.js';
 import type {
   AdminModuleExtensionSpec,
   ExtensionHookSpec,
@@ -15,10 +24,7 @@ import type {
 } from './types.js';
 
 const PACK_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
-const ID = /^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$/;
-const FLAG_KEY = /^[a-z][a-z0-9_]*$/;
 const LANGUAGE_ID = /^[a-z][a-z0-9+#-]*$/;
-const PAGE_PATH = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 const SEMVER =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
@@ -38,22 +44,6 @@ const PANEL_TIERS = ['narrow', 'standard', 'wide', 'board'];
 const ADMIN_GROUPS = ['Content', 'Operations', 'Customers', 'Insights', 'Settings', 'Platform'];
 const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
 const JUDGE_LANGUAGES = new Set(['go', 'golang', 'python', 'python3', 'py', 'java']);
-
-function object(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
-}
-
-function nonempty(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
-}
-
-function validId(id: unknown, pattern = ID): id is string {
-  return typeof id === 'string' && id.length <= 200 && pattern.test(id);
-}
-
-function result(errors: string[]): ValidationResult {
-  return { ok: errors.length === 0, errors };
-}
 
 export function validateProblemAnimation(spec: ProblemAnimationExtensionSpec): ValidationResult {
   if (!object(spec) || !object(spec.meta)) return result(['problem animation requires meta']);
@@ -123,7 +113,7 @@ export function validatePanelExtension(spec: PanelExtensionSpec): ValidationResu
   }
   if (!spec.icon || typeof spec.loadBody !== 'function')
     errors.push(`${label} requires an icon and loadBody()`);
-  if (spec.flag !== undefined && !validId(spec.flag, FLAG_KEY))
+  if (spec.flag !== undefined && !validId(spec.flag, FLAG_KEY_PATTERN))
     errors.push(`${label} flag must be a lower_snake_case key`);
   return result(errors);
 }
@@ -132,7 +122,7 @@ export function validateFeatureFlagExtension(spec: FeatureFlagExtensionSpec): Va
   if (!object(spec)) return result(['feature flag must be an object']);
   const label = `feature flag "${spec.key}"`;
   const errors: string[] = [];
-  if (!validId(spec.key, FLAG_KEY)) errors.push(`${label} must use a lower_snake_case key`);
+  if (!validId(spec.key, FLAG_KEY_PATTERN)) errors.push(`${label} must use a lower_snake_case key`);
   if (!nonempty(spec.label) || !nonempty(spec.description) || typeof spec.defaultOn !== 'boolean') {
     errors.push(`${label} requires a label, description, and boolean defaultOn`);
   }
@@ -156,7 +146,7 @@ export function validateSettingsTabExtension(spec: SettingsTabExtensionSpec): Va
     errors.push(`${label} requires a valid ID and label`);
   if (spec.order !== undefined && !Number.isFinite(spec.order))
     errors.push(`${label} order must be finite`);
-  if (spec.flag !== undefined && !validId(spec.flag, FLAG_KEY))
+  if (spec.flag !== undefined && !validId(spec.flag, FLAG_KEY_PATTERN))
     errors.push(`${label} flag must be a lower_snake_case key`);
   if (typeof spec.load !== 'function') errors.push(`${label} requires load()`);
   return result(errors);
@@ -208,12 +198,12 @@ export function validateExtensionPage(spec: ExtensionPageSpec): ValidationResult
   const errors: string[] = [];
   if (!validId(spec.id) || !nonempty(spec.title))
     errors.push(`${label} requires a valid ID and title`);
-  if (typeof spec.path !== 'string' || spec.path.length > 200 || !PAGE_PATH.test(spec.path)) {
+  if (typeof spec.path !== 'string' || spec.path.length > 200 || !PAGE_PATH_PATTERN.test(spec.path)) {
     errors.push(`${label} requires a lowercase path such as "acme" or "acme/stats"`);
   }
   if (spec.access !== undefined && !['public', 'signed-in'].includes(spec.access))
     errors.push(`${label} has invalid access`);
-  if (spec.flag !== undefined && !validId(spec.flag, FLAG_KEY))
+  if (spec.flag !== undefined && !validId(spec.flag, FLAG_KEY_PATTERN))
     errors.push(`${label} flag must be a lower_snake_case key`);
   if (typeof spec.load !== 'function') errors.push(`${label} requires load()`);
   return result(errors);
@@ -224,7 +214,7 @@ export function validateExtensionHook(spec: ExtensionHookSpec): ValidationResult
   const label = `extension hook "${spec.id}"`;
   const errors: string[] = [];
   if (!validId(spec.id)) errors.push(`${label} requires a lowercase kebab-case ID`);
-  if (spec.flag !== undefined && !validId(spec.flag, FLAG_KEY))
+  if (spec.flag !== undefined && !validId(spec.flag, FLAG_KEY_PATTERN))
     errors.push(`${label} flag must be a lower_snake_case key`);
   if (!object(spec.on) || Object.keys(spec.on).length === 0) {
     errors.push(`${label} must handle at least one event`);
@@ -236,22 +226,6 @@ export function validateExtensionHook(spec: ExtensionHookSpec): ValidationResult
     }
   }
   return result(errors);
-}
-
-function validateList<T>(
-  entries: readonly T[] | undefined,
-  name: string,
-  validate: (entry: T) => ValidationResult,
-  errors: string[],
-): entries is readonly T[] {
-  if (entries === undefined) return false;
-  if (!Array.isArray(entries)) {
-    errors.push(`${name} must be an array`);
-    return false;
-  }
-  const start = errors.length;
-  for (const entry of entries) errors.push(...validate(entry).errors);
-  return start === errors.length;
 }
 
 const BACKEND_MODULE = /^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$/;
