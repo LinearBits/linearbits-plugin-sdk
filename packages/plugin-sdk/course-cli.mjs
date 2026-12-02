@@ -145,8 +145,7 @@ const CLI_COMMANDS = {
 
 export function runCourseCli(studyData, argv = process.argv.slice(2)) {
   const [command = 'stats', ...rest] = argv;
-  const handler = CLI_COMMANDS[command];
-  if (handler) return handler(studyData, rest);
+  if (Object.hasOwn(CLI_COMMANDS, command)) return CLI_COMMANDS[command](studyData, rest);
   console.log(
     'Usage: npm run cli -- <stats|search|flashcards|anki|cheatsheet|glossary|quiz|audit> [--json|--format md|json|tsv]',
   );

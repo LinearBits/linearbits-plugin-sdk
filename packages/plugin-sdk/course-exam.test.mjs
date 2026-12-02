@@ -25,6 +25,12 @@ it('draws CLI quiz questions without replacement from the requested topic', () =
   expect(examBank.map(({ id }) => id)).toEqual(['a', 'b', 'c', 'd']);
 });
 
+it.each(['constructor', 'toString', '__proto__'])('rejects inherited CLI command %s', (command) => {
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  expect(runCourseCli({}, [command])).toBe(1);
+  expect(log).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Usage:'));
+});
+
 it('expires a throttled exam by elapsed time and prevents regrading revealed answers', async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
