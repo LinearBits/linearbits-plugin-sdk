@@ -2,7 +2,7 @@ import type { ValidationResult } from './types.js';
 
 export const ID_PATTERN = /^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$/;
 export const FLAG_KEY_PATTERN = /^[a-z][a-z0-9_]*$/;
-export const PAGE_PATH_PATTERN =
+const PAGE_PATH_PATTERN =
   /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -15,6 +15,27 @@ export function isNonEmptyString(value: unknown): value is string {
 
 export function isValidId(id: unknown, pattern: RegExp = ID_PATTERN): id is string {
   return typeof id === 'string' && id.length <= 200 && pattern.test(id);
+}
+
+export function isValidExtensionPath(path: unknown): path is string {
+  return isValidId(path, PAGE_PATH_PATTERN);
+}
+
+export function validateOptionalFlag(flag: unknown, label: string, errors: string[]): void {
+  if (flag !== undefined && !isValidId(flag, FLAG_KEY_PATTERN)) {
+    errors.push(`${label} flag must be a lower_snake_case key`);
+  }
+}
+
+export function validateContributionAccess(
+  { access, flag }: { access?: unknown; flag?: unknown },
+  label: string,
+  errors: string[],
+): void {
+  if (access !== undefined && access !== 'public' && access !== 'signed-in') {
+    errors.push(`${label} has invalid access`);
+  }
+  validateOptionalFlag(flag, label, errors);
 }
 
 export function toValidationResult(errors: string[]): ValidationResult {

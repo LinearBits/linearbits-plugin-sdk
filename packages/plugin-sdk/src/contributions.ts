@@ -1,10 +1,10 @@
 import {
-  FLAG_KEY_PATTERN as FLAG_KEY,
   isNonEmptyString as isNonEmpty,
   isPlainObject as isObject,
+  isValidExtensionPath,
   isValidId,
-  PAGE_PATH_PATTERN as PAGE_PATH,
   toValidationResult as toResult,
+  validateContributionAccess,
   validateEntryList as checkList,
 } from './validationHelpers.js';
 import type {
@@ -24,7 +24,18 @@ const NAV_SECTIONS = ['tools', 'practice', 'knowledge', 'sidebar'];
 const STUDIO_SURFACES = ['problem', 'lesson'];
 const LANG_FAMILIES = ['web', 'script', 'systems', 'jvm', 'other'];
 const LANG_TONES = ['accent', 'good', 'team1', 'team2'];
-const ACCESS_MODES = ['public', 'signed-in'];
+
+function validateAction(
+  { path, run }: { path?: unknown; run?: unknown },
+  label: string,
+  errors: string[],
+): void {
+  if (path === undefined && run === undefined) errors.push(`${label} requires either path or run()`);
+  if (path !== undefined && !isValidExtensionPath(path)) {
+    errors.push(`${label} path must be a lowercase extension path such as "acme"`);
+  }
+  if (run !== undefined && typeof run !== 'function') errors.push(`${label} run must be a function`);
+}
 
 export function defineExtensionNavItem(spec: ExtensionNavItemSpec): ExtensionNavItemSpec {
   return spec;
@@ -58,7 +69,7 @@ export function validateExtensionNavItem(spec: ExtensionNavItemSpec): Validation
     errors.push(`${label} requires a valid ID and label`);
   }
   if (!spec.icon) errors.push(`${label} requires an icon`);
-  if (typeof spec.path !== 'string' || spec.path.length > 200 || !PAGE_PATH.test(spec.path)) {
+  if (!isValidExtensionPath(spec.path)) {
     errors.push(`${label} requires a lowercase path such as "acme" or "acme/stats"`);
   }
   if (spec.section !== undefined && !NAV_SECTIONS.includes(spec.section)) {
@@ -67,12 +78,7 @@ export function validateExtensionNavItem(spec: ExtensionNavItemSpec): Validation
   if (spec.order !== undefined && !Number.isFinite(spec.order)) {
     errors.push(`${label} order must be finite`);
   }
-  if (spec.access !== undefined && !ACCESS_MODES.includes(spec.access)) {
-    errors.push(`${label} has invalid access`);
-  }
-  if (spec.flag !== undefined && !isValidId(spec.flag, FLAG_KEY)) {
-    errors.push(`${label} flag must be a lower_snake_case key`);
-  }
+  validateContributionAccess(spec, label, errors);
   return toResult(errors);
 }
 
@@ -83,26 +89,11 @@ export function validateExtensionCommand(spec: ExtensionCommandSpec): Validation
   if (!isValidId(spec.id) || !isNonEmpty(spec.title)) {
     errors.push(`${label} requires a valid ID and title`);
   }
-  const hasPath = spec.path !== undefined;
-  const hasRun = spec.run !== undefined;
-  if (!hasPath && !hasRun) {
-    errors.push(`${label} requires either path or run()`);
-  }
-  if (hasPath && (typeof spec.path !== 'string' || spec.path.length > 200 || !PAGE_PATH.test(spec.path))) {
-    errors.push(`${label} path must be a lowercase extension path such as "acme"`);
-  }
-  if (hasRun && typeof spec.run !== 'function') {
-    errors.push(`${label} run must be a function`);
-  }
+  validateAction(spec, label, errors);
   if (spec.keywords !== undefined && (!Array.isArray(spec.keywords) || !spec.keywords.every(isNonEmpty))) {
     errors.push(`${label} keywords must be non-empty strings`);
   }
-  if (spec.access !== undefined && !ACCESS_MODES.includes(spec.access)) {
-    errors.push(`${label} has invalid access`);
-  }
-  if (spec.flag !== undefined && !isValidId(spec.flag, FLAG_KEY)) {
-    errors.push(`${label} flag must be a lower_snake_case key`);
-  }
+  validateContributionAccess(spec, label, errors);
   return toResult(errors);
 }
 
@@ -118,12 +109,7 @@ export function validateExtensionSearchProvider(
   if (typeof spec.search !== 'function') {
     errors.push(`${label} requires search(query, host)`);
   }
-  if (spec.access !== undefined && !ACCESS_MODES.includes(spec.access)) {
-    errors.push(`${label} has invalid access`);
-  }
-  if (spec.flag !== undefined && !isValidId(spec.flag, FLAG_KEY)) {
-    errors.push(`${label} flag must be a lower_snake_case key`);
-  }
+  validateContributionAccess(spec, label, errors);
   return toResult(errors);
 }
 
@@ -147,12 +133,7 @@ export function validateExtensionStudioAction(spec: ExtensionStudioActionSpec): 
   if (spec.order !== undefined && !Number.isFinite(spec.order)) {
     errors.push(`${label} order must be finite`);
   }
-  if (spec.access !== undefined && !ACCESS_MODES.includes(spec.access)) {
-    errors.push(`${label} has invalid access`);
-  }
-  if (spec.flag !== undefined && !isValidId(spec.flag, FLAG_KEY)) {
-    errors.push(`${label} flag must be a lower_snake_case key`);
-  }
+  validateContributionAccess(spec, label, errors);
   return toResult(errors);
 }
 
@@ -166,23 +147,8 @@ export function validateExtensionShortcut(spec: ExtensionShortcutSpec): Validati
   if (typeof spec.keys !== 'string' || !SHORTCUT_CHORD.test(spec.keys)) {
     errors.push(`${label} requires a modifier chord such as "Alt+Shift+J"`);
   }
-  const hasPath = spec.path !== undefined;
-  const hasRun = spec.run !== undefined;
-  if (!hasPath && !hasRun) {
-    errors.push(`${label} requires either path or run()`);
-  }
-  if (hasPath && (typeof spec.path !== 'string' || spec.path.length > 200 || !PAGE_PATH.test(spec.path))) {
-    errors.push(`${label} path must be a lowercase extension path such as "acme"`);
-  }
-  if (hasRun && typeof spec.run !== 'function') {
-    errors.push(`${label} run must be a function`);
-  }
-  if (spec.access !== undefined && !ACCESS_MODES.includes(spec.access)) {
-    errors.push(`${label} has invalid access`);
-  }
-  if (spec.flag !== undefined && !isValidId(spec.flag, FLAG_KEY)) {
-    errors.push(`${label} flag must be a lower_snake_case key`);
-  }
+  validateAction(spec, label, errors);
+  validateContributionAccess(spec, label, errors);
   return toResult(errors);
 }
 

@@ -4,10 +4,12 @@ import {
   FLAG_KEY_PATTERN,
   isNonEmptyString as nonempty,
   isPlainObject as object,
+  isValidExtensionPath,
   isValidId as validId,
-  PAGE_PATH_PATTERN,
   toValidationResult as result,
+  validateContributionAccess,
   validateEntryList as validateList,
+  validateOptionalFlag,
 } from './validationHelpers.js';
 import type {
   AdminModuleExtensionSpec,
@@ -113,8 +115,7 @@ export function validatePanelExtension(spec: PanelExtensionSpec): ValidationResu
   }
   if (!spec.icon || typeof spec.loadBody !== 'function')
     errors.push(`${label} requires an icon and loadBody()`);
-  if (spec.flag !== undefined && !validId(spec.flag, FLAG_KEY_PATTERN))
-    errors.push(`${label} flag must be a lower_snake_case key`);
+  validateOptionalFlag(spec.flag, label, errors);
   return result(errors);
 }
 
@@ -146,8 +147,7 @@ export function validateSettingsTabExtension(spec: SettingsTabExtensionSpec): Va
     errors.push(`${label} requires a valid ID and label`);
   if (spec.order !== undefined && !Number.isFinite(spec.order))
     errors.push(`${label} order must be finite`);
-  if (spec.flag !== undefined && !validId(spec.flag, FLAG_KEY_PATTERN))
-    errors.push(`${label} flag must be a lower_snake_case key`);
+  validateOptionalFlag(spec.flag, label, errors);
   if (typeof spec.load !== 'function') errors.push(`${label} requires load()`);
   return result(errors);
 }
@@ -198,13 +198,10 @@ export function validateExtensionPage(spec: ExtensionPageSpec): ValidationResult
   const errors: string[] = [];
   if (!validId(spec.id) || !nonempty(spec.title))
     errors.push(`${label} requires a valid ID and title`);
-  if (typeof spec.path !== 'string' || spec.path.length > 200 || !PAGE_PATH_PATTERN.test(spec.path)) {
+  if (!isValidExtensionPath(spec.path)) {
     errors.push(`${label} requires a lowercase path such as "acme" or "acme/stats"`);
   }
-  if (spec.access !== undefined && !['public', 'signed-in'].includes(spec.access))
-    errors.push(`${label} has invalid access`);
-  if (spec.flag !== undefined && !validId(spec.flag, FLAG_KEY_PATTERN))
-    errors.push(`${label} flag must be a lower_snake_case key`);
+  validateContributionAccess(spec, label, errors);
   if (typeof spec.load !== 'function') errors.push(`${label} requires load()`);
   return result(errors);
 }
@@ -214,8 +211,7 @@ export function validateExtensionHook(spec: ExtensionHookSpec): ValidationResult
   const label = `extension hook "${spec.id}"`;
   const errors: string[] = [];
   if (!validId(spec.id)) errors.push(`${label} requires a lowercase kebab-case ID`);
-  if (spec.flag !== undefined && !validId(spec.flag, FLAG_KEY_PATTERN))
-    errors.push(`${label} flag must be a lower_snake_case key`);
+  validateOptionalFlag(spec.flag, label, errors);
   if (!object(spec.on) || Object.keys(spec.on).length === 0) {
     errors.push(`${label} must handle at least one event`);
   } else {
