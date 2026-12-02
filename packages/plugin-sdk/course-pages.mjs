@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { buildReviewChapters } from './course-chapters.mjs';
 import { servePreviewPages, writePreviewPages } from './course-preview-server.mjs';
 import { createCourseReviewManifest } from './course-review-manifest.mjs';
 import { chapterLink, reviewPages } from './course-review-site.mjs';
@@ -10,26 +11,6 @@ const END = '<!-- generated-syllabus:end -->';
 
 function markdownCell(value) {
   return value.replaceAll('|', '\\|').replace(/[\r\n]+/g, ' ');
-}
-
-function buildChaptersFromCurriculum(course, navigation, pack) {
-  const chaptersById = new Map(navigation.chapters.map((chapter) => [chapter.id, chapter]));
-  const problemsById = new Map((pack.problems ?? []).map(({ meta }) => [meta.id, meta.title]));
-  return course.topics.map((topic) => ({
-    id: topic.id,
-    title: chaptersById.get(topic.id)?.title ?? topic.title,
-    summary: chaptersById.get(topic.id)?.summary ?? topic.summary ?? '',
-    description: chaptersById.get(topic.id)?.description,
-    lessons: topic.lessons ?? [],
-    problems: topic.problems.map((problem) => ({
-      ...problem,
-      title: problemsById.get(problem.id) ?? problem.id,
-    })),
-    checkpoints: topic.checkpoints ?? [],
-    labs: (topic.lessons ?? []).filter((lesson) =>
-      lesson.blocks.some((block) => block.kind === 'code' && block.run),
-    ).length,
-  }));
 }
 
 function writeBuildArtifacts({ root, manifest, pack, curriculum, chapters, navigation, practice, references, toolkit }) {
@@ -129,7 +110,7 @@ export function prepareCoursePages({
     throw new Error('Package, course, and navigation must describe the same release.');
   }
   const [course] = curriculum.courses;
-  const chapters = buildChaptersFromCurriculum(course, navigation, pack);
+  const chapters = buildReviewChapters(course, navigation, pack);
   const totals = chapters.reduce(
     (sum, chapter) => ({
       lessons: sum.lessons + chapter.lessons.length,

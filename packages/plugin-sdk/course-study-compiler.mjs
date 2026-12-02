@@ -1,3 +1,4 @@
+import { buildReviewChapters } from './course-chapters.mjs';
 import {
   formatAnkiTsv,
   formatCheatSheetMarkdown,
@@ -525,8 +526,6 @@ export function buildCoursePackChapters({
       ...chapterCheckpoints,
     ].map(({ id, passPct: pct }) => [id, pct]),
   );
-  const chaptersById = new Map(navigation.chapters.map((chapter) => [chapter.id, chapter]));
-  const problemsById = new Map((pack.problems ?? []).map(({ meta }) => [meta.id, meta.title]));
   const mapCheckpoint = (checkpoint) =>
     passPct.has(checkpoint.id) ? { ...checkpoint, passPct: passPct.get(checkpoint.id) } : checkpoint;
 
@@ -541,21 +540,7 @@ export function buildCoursePackChapters({
     })),
   };
 
-  const chapters = course.topics.map((topic) => ({
-    id: topic.id,
-    title: chaptersById.get(topic.id)?.title ?? topic.title,
-    summary: chaptersById.get(topic.id)?.summary ?? topic.summary ?? '',
-    description: chaptersById.get(topic.id)?.description,
-    lessons: topic.lessons ?? [],
-    problems: (topic.problems ?? []).map((problem) => ({
-      ...problem,
-      title: problemsById.get(problem.id) ?? problem.id,
-    })),
-    checkpoints: (topic.checkpoints ?? []).map(mapCheckpoint),
-    labs: (topic.lessons ?? []).filter((lesson) =>
-      lesson.blocks.some((block) => block.kind === 'code' && block.run),
-    ).length,
-  }));
+  const chapters = buildReviewChapters(reviewCurriculum.courses[0], navigation, pack);
 
   return { course, navigation, chapters, reviewCurriculum };
 }

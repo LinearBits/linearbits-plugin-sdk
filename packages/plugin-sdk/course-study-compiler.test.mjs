@@ -1,4 +1,9 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test } from 'vitest';
+import { prepareCoursePackPages } from './course-pages.mjs';
+import { buildCourseDataAsset } from './course-study-pages.mjs';
 import {
   buildCoursePackChapters,
   compileCoursePackStudySuite,
@@ -6,7 +11,6 @@ import {
 } from './course-study-compiler.mjs';
 import { runCoursePackCli } from './course-cli.mjs';
 import { assembleCourseReviewClient } from './scripts/build-course-client.mjs';
-import { readFileSync } from 'node:fs';
 
 test('Anki keeps code syntax literal when importing flashcards as HTML', () => {
   const tsv = formatAnkiTsv({
@@ -30,7 +34,7 @@ test('generated course-review-client.js stays in sync with modular course-client
   expect(disk).toBe(assembleCourseReviewClient());
 });
 
-test('buildCoursePackChapters and runCoursePackCli compile pack study suites without course glue', () => {
+test('the study compiler, CLI and static site share course chapter normalization', ({ onTestFinished }) => {
   const pack = { id: 'demo', apiVersion: 1, version: '1.0.0', displayName: 'Demo', problems: [] };
   const curriculum = {
     packId: 'demo',
@@ -81,15 +85,23 @@ test('buildCoursePackChapters and runCoursePackCli compile pack study suites wit
     accent: { c1: '#112233', c2: '#445566' },
     chapters: { t1: { description: 'First topic' } },
   };
-  const { chapters, reviewCurriculum } = buildCoursePackChapters({
+  const coursePack = {
     curriculum,
     pack,
     presentation,
     chapterCheckpoints: [{ topicId: 't1', id: 'cp1', title: 'CP 1', passPct: 80 }],
-  });
+  };
+  const { chapters, reviewCurriculum } = buildCoursePackChapters(coursePack);
   expect(chapters[0].labs).toBe(1);
   expect(reviewCurriculum.courses[0].topics[0].checkpoints[0].passPct).toBe(80);
-  const suite = compileCoursePackStudySuite({ curriculum, pack, presentation });
+  const suite = compileCoursePackStudySuite(coursePack);
   expect(suite.stats.flashcards).toBe(1);
-  expect(runCoursePackCli({ curriculum, pack, presentation }, ['stats', '--json'])).toBe(0);
+  expect(runCoursePackCli(coursePack, ['stats', '--json'])).toBe(0);
+
+  const root = mkdtempSync(join(tmpdir(), 'linearbits-course-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ version: pack.version }));
+  prepareCoursePackPages({ ...coursePack, root, mode: 'site' });
+  expect(readFileSync(join(root, 'preview/assets/course-data.js'), 'utf8'))
+    .toBe(buildCourseDataAsset(suite));
 });
