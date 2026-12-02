@@ -12,10 +12,15 @@ type Harness = {
   unmount: () => void;
 };
 
-function mountPlayer(total: number, sequenceKey?: unknown): Harness {
+function mountPlayer(
+  total: number,
+  sequenceKey?: unknown,
+  onRender?: (player: Player) => void,
+): Harness {
   let latest: Player | null = null;
   function Probe({ frames, seqKey }: { frames: number; seqKey?: unknown }) {
     const player = usePlayer(frames, seqKey);
+    onRender?.(player);
     useEffect(() => {
       latest = player;
     });
@@ -275,6 +280,23 @@ describe('usePlayer (scheduled playback)', () => {
     h.unmount();
   });
 
+  it('honors an end-only loop when starting and wrapping reverse playback', () => {
+    const h = mountPlayer(6);
+    act(() => {
+      h.get().setLoopEnd(2);
+      h.get().goTo(5);
+      h.get().toggleReverse();
+    });
+    act(() => h.get().togglePlay());
+    expect(h.get().index).toBe(2);
+    flushTimers(FRAME_MS * 2);
+    expect(h.get().index).toBe(0);
+    expect(h.get().isPlaying).toBe(true);
+    flushTimers(FRAME_MS);
+    expect(h.get().index).toBe(2);
+    h.unmount();
+  });
+
   it('resuming in reverse from frame 0 restarts at the last frame', () => {
     const h = mountPlayer(5);
     act(() => {
@@ -304,6 +326,19 @@ describe('usePlayer (scheduled playback)', () => {
     expect(h.get().index).toBe(0);
     expect(h.get().breakpoints.size).toBe(0);
 
+    h.unmount();
+  });
+
+  it('never exposes an out-of-range frame when the sequence gets shorter', () => {
+    const observed: number[] = [];
+    const h = mountPlayer(6, 'first', ({ index, total }) => {
+      if (total === 2) observed.push(index);
+    });
+    act(() => h.get().goTo(5));
+    h.setSequence(2, 'next');
+    expect(observed.length).toBeGreaterThan(0);
+    expect(observed.every((index) => index >= 0 && index < 2)).toBe(true);
+    expect(h.get().index).toBe(0);
     h.unmount();
   });
 

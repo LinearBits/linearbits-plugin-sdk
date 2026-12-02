@@ -75,7 +75,15 @@ export function usePlayer(total: number, sequenceKey?: unknown): Player {
   // state directly, so toggling a breakpoint/loop/direction mid-playback doesn't
   // reset the timer, and togglePlay keeps a stable identity like next/prev/goTo
   // — only total/speed (below) should restart the loop.
-  const latest = useRef({ index, isPlaying, loopStart, loopEnd, breakpoints, reversed, frameTotal });
+  const latest = useRef({
+    index,
+    isPlaying,
+    loopStart,
+    loopEnd,
+    breakpoints,
+    reversed,
+    frameTotal,
+  });
   latest.current = { index, isPlaying, loopStart, loopEnd, breakpoints, reversed, frameTotal };
 
   const clear = useCallback(() => {
@@ -100,10 +108,8 @@ export function usePlayer(total: number, sequenceKey?: unknown): Player {
   // Auto-stop at the boundary: frame 0 when reversed, the last frame otherwise.
   // An A–B loop wraps instead of stopping — reverse wraps at loopStart, forward at loopEnd.
   useEffect(() => {
-    if (!isPlaying) return;
-    if (reversed && loopStart === null && index <= 0) setPlaying(false);
-    else if (!reversed && loopEnd === null && loopStart === null && index >= frameTotal - 1)
-      setPlaying(false);
+    if (!isPlaying || loopStart !== null || loopEnd !== null) return;
+    if (reversed ? index <= 0 : index >= frameTotal - 1) setPlaying(false);
   }, [index, isPlaying, frameTotal, loopStart, loopEnd, reversed]);
 
   useEffect(() => {
@@ -119,25 +125,14 @@ export function usePlayer(total: number, sequenceKey?: unknown): Player {
     let alive = true;
 
     const stepOnce = (): boolean => {
-      const {
-        loopStart: ls,
-        loopEnd: le,
-        breakpoints: bps,
-        reversed: rev,
-      } = latest.current;
-      let nextI: number;
-      if (rev) {
-        // A–B loop wraps in reverse too: at loopStart, jump back to loopEnd.
-        if (ls !== null && cursor <= ls) {
-          nextI = clampFrameIndex(le ?? frameTotal - 1, frameTotal);
-        } else {
-          nextI = clampFrameIndex(cursor - 1, frameTotal);
-        }
-      } else if ((le !== null && cursor >= le) || (le === null && ls !== null && cursor >= frameTotal - 1)) {
-        nextI = clampFrameIndex(ls ?? 0, frameTotal);
-      } else {
-        nextI = clampFrameIndex(cursor + 1, frameTotal);
+      const { loopStart: ls, loopEnd: le, breakpoints: bps, reversed: rev } = latest.current;
+      const start = ls ?? 0;
+      const end = le ?? frameTotal - 1;
+      let candidate = cursor + (rev ? -1 : 1);
+      if ((ls !== null || le !== null) && (candidate < start || candidate > end)) {
+        candidate = rev ? end : start;
       }
+      const nextI = clampFrameIndex(candidate, frameTotal);
       if (nextI === cursor) {
         setPlaying(false);
         return false;
@@ -229,14 +224,12 @@ export function usePlayer(total: number, sequenceKey?: unknown): Player {
     if (!latest.current.isPlaying) {
       setIndex((i) => {
         const { loopStart: ls, loopEnd: le, reversed: rev } = latest.current;
-        const last = total - 1;
+        const start = ls ?? 0;
+        const end = le ?? total - 1;
         if (rev) {
-          if (ls !== null && (i <= ls || i > (le ?? last))) return le ?? last;
-          return i <= 0 ? last : i;
+          return i <= start || i > end ? end : i;
         }
-        if (le !== null && (i >= le || i < (ls ?? 0))) return ls ?? 0;
-        if (ls !== null && (i >= last || i < ls)) return ls;
-        return i >= last ? 0 : i;
+        return i >= end || i < start ? start : i;
       });
     }
     setPlaying((p) => !p);
@@ -303,7 +296,7 @@ export function usePlayer(total: number, sequenceKey?: unknown): Player {
 
   return useMemo(
     () => ({
-      index,
+      index: clampFrameIndex(index, frameTotal),
       total: frameTotal,
       isPlaying,
       next,

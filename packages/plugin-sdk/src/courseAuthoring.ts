@@ -326,3 +326,5 @@ export function buildAuthoredCourseCurriculum({
     courses: [{ id: course.id, title: course.title, summary: course.summary ?? '', topics }],
   } satisfies PackCurriculum;
 }
+
+export * from './coursePackHelpers.js';

@@ -97,8 +97,13 @@ export function runCourseCli(studyData, argv = process.argv.slice(2)) {
       const topic = flag('topic', '');
       const pool = topic
         ? studyData.examBank.filter((q) => q.topicId === topic)
-        : studyData.examBank;
-      const selected = pool.slice(0, count);
+        : [...studyData.examBank];
+      const limit = Math.min(Math.floor(count), pool.length);
+      for (let index = 0; index < limit; index++) {
+        const selectedIndex = index + Math.floor(Math.random() * (pool.length - index));
+        [pool[index], pool[selectedIndex]] = [pool[selectedIndex], pool[index]];
+      }
+      const selected = pool.slice(0, limit);
       if (rest.includes('--json')) {
         console.log(JSON.stringify(selected, null, 2));
         return 0;

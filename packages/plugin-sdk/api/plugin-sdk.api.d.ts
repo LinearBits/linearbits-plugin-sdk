@@ -241,7 +241,7 @@ export declare function buildAuthoredCourseCurriculum({ packId, version, course,
         }[];
     }[];
 };
-export {};
+export * from './coursePackHelpers.js';
 
 // --- courseLessonDoodles.d.ts ---
 import type { DoodleTone, PackLessonBook, PackLessonComicPanel } from './lessonBook.js';
@@ -264,6 +264,40 @@ export interface LessonFigure {
     };
 }
 export declare function courseLessonDoodles(lesson: PackLesson, figure: LessonFigure | undefined): NonNullable<PackLessonBook['doodles']>;
+
+// --- coursePackHelpers.d.ts ---
+import type { AuthoredCourse, AuthoredCourseItem, AuthoredLesson } from './courseAuthoring.js';
+import type { PackCurriculum } from './packCurriculum.js';
+export interface AuthoredChapterCheckpoint {
+    readonly topicId: string;
+    readonly id: string;
+    readonly title: string;
+    readonly summary?: string;
+    readonly estimatedMinutes?: number;
+    readonly contentVersion: string;
+    readonly learningObjectives: readonly string[];
+    readonly questions: readonly {
+        readonly id: string;
+        readonly prompt: string;
+        readonly explain?: string;
+        readonly choices: readonly {
+            readonly label: string;
+            readonly correct?: boolean;
+        }[];
+    }[];
+}
+export interface ChapterCheckpointOptions {
+    readonly defaultEstimatedMinutes?: number;
+}
+/** Appends each chapter checkpoint to its topic after that chapter's last lesson. */
+export declare function withChapterCheckpoints(curriculum: PackCurriculum, checkpoints: readonly AuthoredChapterCheckpoint[], options?: ChapterCheckpointOptions): PackCurriculum;
+export interface CourseItemOverrides {
+    readonly lessonContentVersions?: Readonly<Record<string, string>>;
+    readonly formatReadingObjective?: (item: AuthoredCourseItem, lessonTitle: string) => string;
+    readonly checkpointEstimatedMinutes?: Readonly<Record<string, number>>;
+}
+/** Applies per-lesson content versions, custom reading objective leads, and checkpoint durations. */
+export declare function applyCourseItemOverrides(course: AuthoredCourse, lessons: readonly AuthoredLesson[], overrides: CourseItemOverrides): AuthoredCourse;
 
 // --- coursePracticeReplay.d.ts ---
 import type { ProblemPlugin } from '@linearbits/runtime/core/types';
@@ -2601,6 +2635,17 @@ export interface ExtStatTileProps {
 export declare function ExtStatTile({ label, value, hint, className }: ExtStatTileProps): import("react").DetailedReactHTMLElement<{
     className: string;
 }, HTMLElement>;
+
+// --- validationHelpers.d.ts ---
+import type { ValidationResult } from './types.js';
+export declare const ID_PATTERN: RegExp;
+export declare const FLAG_KEY_PATTERN: RegExp;
+export declare const PAGE_PATH_PATTERN: RegExp;
+export declare function isPlainObject(value: unknown): value is Record<string, unknown>;
+export declare function isNonEmptyString(value: unknown): value is string;
+export declare function isValidId(id: unknown, pattern?: RegExp): id is string;
+export declare function toValidationResult(errors: string[]): ValidationResult;
+export declare function validateEntryList<T>(entries: readonly T[] | undefined, name: string, validate: (entry: T) => ValidationResult, errors: string[]): entries is readonly T[];
 
 // --- validators.d.ts ---
 import type { AdminModuleExtensionSpec, ExtensionHookSpec, ExtensionPageSpec, FeatureFlagExtensionSpec, LanguageAdapterSpec, LinearPadPluginPack, PanelExtensionSpec, ProblemAnimationExtensionSpec, ProblemVariantSpec, SettingsTabExtensionSpec, ValidationResult } from './types.js';

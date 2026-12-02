@@ -498,12 +498,15 @@ export function formatGlossaryMarkdown(studyData) {
 export function formatAnkiTsv(studyData) {
   const clean = (text) =>
     String(text ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
       .replaceAll('\t', '  ')
-      .replace(/\r?\n/g, '<br>');
+      .replace(/\r\n?|\n/g, '<br>');
   const rows = [
     '#separator:tab',
     '#html:true',
-    `#deck:${clean(studyData.courseTitle)}`,
+    `#deck:${String(studyData.courseTitle ?? '').replace(/\s+/g, ' ').trim()}`,
     ...studyData.flashcards.map((card) =>
       [
         clean(card.front),

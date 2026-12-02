@@ -1,3 +1,12 @@
+import {
+  FLAG_KEY_PATTERN as FLAG_KEY,
+  isNonEmptyString as isNonEmpty,
+  isPlainObject as isObject,
+  isValidId,
+  PAGE_PATH_PATTERN as PAGE_PATH,
+  toValidationResult as toResult,
+  validateEntryList as checkList,
+} from './validationHelpers.js';
 import type {
   ExtensionCommandSpec,
   ExtensionNavItemSpec,
@@ -9,9 +18,6 @@ import type {
   ValidationResult,
 } from './types.js';
 
-const ID = /^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$/;
-const FLAG_KEY = /^[a-z][a-z0-9_]*$/;
-const PAGE_PATH = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 const SHORTCUT_CHORD =
   /^(?:(?:Mod|Ctrl|Alt|Shift|Meta)\+)+(?:[A-Za-z0-9]|F(?:[1-9]|1[0-2])|Enter|Escape|Space|Slash|Period|Comma|Backquote)$/i;
 const NAV_SECTIONS = ['tools', 'practice', 'knowledge', 'sidebar'];
@@ -19,22 +25,6 @@ const STUDIO_SURFACES = ['problem', 'lesson'];
 const LANG_FAMILIES = ['web', 'script', 'systems', 'jvm', 'other'];
 const LANG_TONES = ['accent', 'good', 'team1', 'team2'];
 const ACCESS_MODES = ['public', 'signed-in'];
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
-}
-
-function isNonEmpty(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
-}
-
-function isValidId(id: unknown, pattern = ID): id is string {
-  return typeof id === 'string' && id.length <= 200 && pattern.test(id);
-}
-
-function toResult(errors: string[]): ValidationResult {
-  return { ok: errors.length === 0, errors };
-}
 
 export function defineExtensionNavItem(spec: ExtensionNavItemSpec): ExtensionNavItemSpec {
   return spec;
@@ -216,22 +206,6 @@ export function validateLanguageAdapterExtras(spec: LanguageAdapterSpec, errors:
   if (spec.executeScratch !== undefined && typeof spec.executeScratch !== 'function') {
     errors.push(`${label} executeScratch must be a function`);
   }
-}
-
-function checkList<T>(
-  entries: readonly T[] | undefined,
-  name: string,
-  validate: (entry: T) => ValidationResult,
-  errors: string[],
-): entries is readonly T[] {
-  if (entries === undefined) return false;
-  if (!Array.isArray(entries)) {
-    errors.push(`${name} must be an array`);
-    return false;
-  }
-  const start = errors.length;
-  for (const entry of entries) errors.push(...validate(entry).errors);
-  return start === errors.length;
 }
 
 export function validatePluginPackContributions(pack: LinearPadPluginPack, errors: string[]): void {

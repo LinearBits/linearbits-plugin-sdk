@@ -26,30 +26,123 @@ const courseId =
   'linear-course';
 const storageKey = `linearbits:course-study:${courseId}`;
 
-function loadStore() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(storageKey) || '{}');
-    return {
-      completed: parsed.completed && typeof parsed.completed === 'object' ? parsed.completed : {},
-      bookmarks: parsed.bookmarks && typeof parsed.bookmarks === 'object' ? parsed.bookmarks : {},
-      notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
-      cards: parsed.cards && typeof parsed.cards === 'object' ? parsed.cards : {},
-      theme: parsed.theme || '',
-    };
-  } catch {
-    return { completed: {}, bookmarks: {}, notes: {}, cards: {}, theme: '' };
+const entryRoot = `${storageKey}:entry:`;
+const sections = ['completed', 'bookmarks', 'notes', 'cards'];
+const emptyStore = () => ({ completed: {}, bookmarks: {}, notes: {}, cards: {}, theme: '' });
+let revision = '';
+let baseText = null;
+let refreshCardQueue = () => {};
+const entryPrefix = () => `${entryRoot}${revision}:`;
+const pending = new Map();
+
+function applyEntry(target, section, id, value) {
+  if (section === 'theme') target.theme = value || '';
+  else if (sections.includes(section)) {
+    if (value === null) delete target[section][id];
+    else target[section][id] = value;
   }
 }
 
-let store = loadStore();
-function saveStore() {
+function loadStore(raw) {
+  const result = emptyStore();
   try {
-    localStorage.setItem(storageKey, JSON.stringify(store));
-  } catch {
-    // Ignore storage quota / private mode errors
+    baseText = raw === undefined ? localStorage.getItem(storageKey) : raw;
+    const base = JSON.parse(baseText || '{}') || {};
+    if (revision !== (base.revision || '')) pending.clear();
+    revision = base.revision || '';
+    result.theme = base.theme || '';
+    for (const section of sections) {
+      if (base[section] && typeof base[section] === 'object') result[section] = base[section];
+    }
+    const prefix = entryPrefix();
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(prefix)) continue;
+      try {
+        const [section, id] = JSON.parse(key.slice(prefix.length));
+        applyEntry(result, section, id, JSON.parse(localStorage.getItem(key)));
+      } catch { /* A malformed entry must not discard the rest of the course. */ }
+    }
+    for (const entry of pending.values()) applyEntry(result, ...entry);
+  } catch { /* The current page can still be used without browser storage. */ }
+  return result;
+}
+
+let store = loadStore();
+function showSaveError(failed) {
+  let message = document.querySelector('[data-study-save-error]');
+  if (!failed) { message?.remove(); return; }
+  if (message) return;
+  message = document.createElement('p');
+  message.dataset.studySaveError = '';
+  message.setAttribute('role', 'status');
+  message.textContent = 'Could not save your study changes on this device. Keep this page open and free up browser storage.';
+  (document.querySelector('main') || document.body).prepend(message);
+}
+
+function saveStore(section, id = '') {
+  const value = section === 'theme' ? store.theme : store[section][id] ?? null;
+  try {
+    const latest = localStorage.getItem(storageKey);
+    if (latest !== baseText) {
+      store = loadStore(latest);
+      applyEntry(store, section, id, value);
+    }
+  } catch { /* The write below reports unavailable storage. */ }
+  pending.set(JSON.stringify([section, id]), [section, id, value]);
+  for (const [key, entry] of pending) {
+    try {
+      localStorage.setItem(entryPrefix() + key, JSON.stringify(entry[2]));
+      pending.delete(key);
+    } catch { /* Keep this entry for the next save. */ }
   }
+  showSaveError(pending.size > 0);
+  if (section === 'completed' || section === 'bookmarks') refreshProgressUi();
+}
+
+function resetProgress() {
+  const nextRevision = crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`;
+  const next = { ...emptyStore(), theme: store.theme, revision: nextRevision };
+  const oldPrefix = entryPrefix();
+  const serialized = JSON.stringify(next);
+  try { localStorage.setItem(storageKey, serialized); }
+  catch { showSaveError(true); return; }
+  baseText = serialized;
+  revision = nextRevision;
+  pending.clear();
+  store = next;
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const key = localStorage.key(i);
+    if (key?.startsWith(oldPrefix)) localStorage.removeItem(key);
+  }
+  showSaveError(false);
   refreshProgressUi();
 }
+
+window.addEventListener('storage', (event) => {
+  let section, id;
+  if (event.key === null || event.key === storageKey) {
+    store = loadStore();
+    showSaveError(pending.size > 0);
+  } else {
+    if (!event.key.startsWith(entryPrefix())) return;
+    const key = event.key.slice(entryPrefix().length);
+    if (pending.has(key)) return;
+    try {
+      [section, id] = JSON.parse(key);
+      applyEntry(store, section, id, JSON.parse(event.newValue));
+    } catch { return; }
+  }
+  if (!section || section === 'theme') applyTheme(store.theme);
+  if (!section || section === 'completed' || section === 'bookmarks') refreshProgressUi();
+  if (!section || section === 'cards') refreshCardQueue();
+  if (!section || section === 'notes') {
+    for (const input of document.querySelectorAll('[data-note-input]')) {
+      if ((!id || input.dataset.noteInput === id) && document.activeElement !== input)
+        input.value = store.notes[input.dataset.noteInput] || '';
+    }
+  }
+});
 
 // --- Theme Switcher (System / Light / Dark / Calm) ---
 const themes = ['', 'light', 'dark', 'calm'];
@@ -67,7 +160,7 @@ for (const btn of document.querySelectorAll('[data-cycle-theme]')) {
     const next = themes[(themes.indexOf(store.theme) + 1) % themes.length];
     store.theme = next;
     applyTheme(next);
-    saveStore();
+    saveStore('theme');
   });
 }
 
@@ -527,9 +620,13 @@ for (const pre of document.querySelectorAll('pre')) {
 }
 
 // --- 4. Predict-the-Output Boxes ---
+function normalizeStdout(value) {
+  return value.replace(/\r\n?/g, '\n').replace(/\n$/, '');
+}
+
 function wirePredictBoxes(root = document) {
   for (const box of root.querySelectorAll('[data-predict-box]')) {
-    const expected = (box.dataset.expected || '').replace(/\r\n/g, '\n').trim();
+    const expected = normalizeStdout(box.dataset.expected || '');
     const input = box.querySelector('[data-predict-input]');
     const checkBtn = box.querySelector('[data-predict-check]');
     const revealBtn = box.querySelector('[data-predict-reveal]');
@@ -537,7 +634,7 @@ function wirePredictBoxes(root = document) {
     const outPre = box.querySelector('[data-predict-expected]');
 
     checkBtn?.addEventListener('click', () => {
-      const actual = (input?.value || '').replace(/\r\n/g, '\n').trim();
+      const actual = normalizeStdout(input?.value || '');
       if (actual === expected) {
         status.textContent = 'Exact stdout match!';
         status.className = 'tone-green';
@@ -545,8 +642,9 @@ function wirePredictBoxes(root = document) {
       } else {
         const expLines = expected.split('\n');
         const actLines = actual.split('\n');
-        const firstDiff = expLines.findIndex((line, i) => line.trim() !== (actLines[i] ?? '').trim());
-        status.textContent = `Output differs on line ${firstDiff >= 0 ? firstDiff + 1 : actLines.length} (expected ${expLines.length} line${expLines.length === 1 ? '' : 's'}).`;
+        const firstDiff = expLines.findIndex((line, i) => line !== actLines[i]);
+        const line = (firstDiff >= 0 ? firstDiff : expLines.length) + 1;
+        status.textContent = `Output differs on line ${line} (expected ${expLines.length} line${expLines.length === 1 ? '' : 's'}).`;
         status.className = 'tone-orange';
       }
     });
@@ -628,7 +726,7 @@ for (const quiz of document.querySelectorAll('form[data-quiz]')) {
     const itemCtrl = document.querySelector('[data-item-controls]');
     if (passed && itemCtrl?.dataset.itemKind === 'checkpoint') {
       store.completed[itemCtrl.dataset.itemControls] = Date.now();
-      saveStore();
+      saveStore('completed', itemCtrl.dataset.itemControls);
     }
   });
 }
@@ -673,7 +771,7 @@ for (const btn of document.querySelectorAll('[data-toggle-done]')) {
     const id = btn.dataset.toggleDone;
     if (store.completed[id]) delete store.completed[id];
     else store.completed[id] = Date.now();
-    saveStore();
+    saveStore('completed', id);
   });
 }
 for (const btn of document.querySelectorAll('[data-toggle-bookmark]')) {
@@ -681,7 +779,7 @@ for (const btn of document.querySelectorAll('[data-toggle-bookmark]')) {
     const id = btn.dataset.toggleBookmark;
     if (store.bookmarks[id]) delete store.bookmarks[id];
     else store.bookmarks[id] = Date.now();
-    saveStore();
+    saveStore('bookmarks', id);
   });
 }
 for (const btn of document.querySelectorAll('[data-toggle-notes]')) {
@@ -694,7 +792,7 @@ for (const btn of document.querySelectorAll('[data-toggle-notes]')) {
   });
   input?.addEventListener('input', () => {
     store.notes[id] = input.value;
-    saveStore();
+    saveStore('notes', id);
   });
 }
 
@@ -727,10 +825,7 @@ if (pacePanel) {
     a.click();
     URL.revokeObjectURL(url);
   });
-  document.querySelector('[data-reset-progress]')?.addEventListener('click', () => {
-    store = { completed: {}, bookmarks: {}, notes: {}, cards: {}, theme: store.theme };
-    saveStore();
-  });
+  document.querySelector('[data-reset-progress]')?.addEventListener('click', resetProgress);
 }
 
 // --- 8. Cheat Sheet Print & Markdown Download + Bug Clinic ---
@@ -790,6 +885,8 @@ if (fcApp && courseData?.flashcards?.length) {
     renderCard();
   };
 
+  refreshCardQueue = filterDeck;
+
   const renderCard = () => {
     if (!deck.length) {
       metaEl.textContent = 'Queue clear';
@@ -828,8 +925,13 @@ if (fcApp && courseData?.flashcards?.length) {
       reps: (store.cards[card.id]?.reps || 0) + 1,
       dueAt: Date.now() + (intervals[rating] || 86_400_000),
     };
-    saveStore();
-    idx = (idx + 1) % deck.length;
+    saveStore('cards', card.id);
+    if (queueSel.value === 'due' || (queueSel.value === 'hard' && ['good', 'easy'].includes(rating))) {
+      deck.splice(idx, 1);
+      idx = deck.length ? idx % deck.length : 0;
+    } else {
+      idx = (idx + 1) % deck.length;
+    }
     flipped = false;
     renderCard();
   };
@@ -866,7 +968,7 @@ if (fcApp && courseData?.flashcards?.length) {
       '#html:true',
       `#deck:${courseData.courseTitle}`,
       ...courseData.flashcards.map(
-        (c) => `${c.front.replace(/\t/g, ' ').replace(/\n/g, '<br>')}\t${c.back.replace(/\t/g, ' ').replace(/\n/g, '<br>')}\t${courseId} ${c.topicId}`,
+        (c) => `${esc(c.front).replace(/\t/g, ' ').replace(/\r\n?|\n/g, '<br>')}\t${esc(c.back).replace(/\t/g, ' ').replace(/\r\n?|\n/g, '<br>')}\t${courseId} ${c.topicId}`,
       ),
     ];
     const blob = new Blob([lines.join('\n')], { type: 'text/tab-separated-values' });
@@ -907,8 +1009,11 @@ if (examApp && courseData?.examBank?.length) {
   const clockEl = examApp.querySelector('[data-exam-clock]');
 
   let activeExam = [];
+  let answers = new Map();
   let missedPool = [];
   let countdown = null;
+  let deadline = null;
+  let graded = true;
 
   const stopTimer = () => {
     if (countdown) clearInterval(countdown);
@@ -918,6 +1023,9 @@ if (examApp && courseData?.examBank?.length) {
   const renderExam = (pool) => {
     stopTimer();
     activeExam = pool;
+    answers = new Map();
+    graded = pool.length === 0;
+    submitBtn.disabled = graded;
     summaryBox.hidden = true;
     retryBtn.hidden = true;
     actionsRow.hidden = pool.length === 0;
@@ -927,7 +1035,7 @@ if (examApp && courseData?.examBank?.length) {
         <div class="roadmap-head"><strong>Q${qi + 1}. ${esc(q.prompt)}</strong><small class="badge">${esc(q.topicTitle)}</small></div>
         ${q.choices
           .map(
-            (c, ci) => `<label class="exam-choice"><input type="radio" name="eq-${qi}" value="${ci}" data-eq-correct="${Boolean(c.correct)}"> <span>${esc(c.label)}</span></label>`,
+            (c, ci) => `<label class="exam-choice"><input type="radio" name="eq-${qi}" value="${ci}"> <span>${esc(c.label)}</span></label>`,
           )
           .join('')}
         <p class="answer-note" data-eq-explain hidden>${esc(q.explanation)}</p>
@@ -936,37 +1044,42 @@ if (examApp && courseData?.examBank?.length) {
       .join('');
 
     const mins = Number(timerSel.value);
-    if (mins > 0) {
-      let remaining = mins * 60;
-      const paintClock = () => {
-        const m = String(Math.floor(remaining / 60)).padStart(2, '0');
-        const s = String(remaining % 60).padStart(2, '0');
-        clockEl.textContent = `⏱ ${m}:${s}`;
-      };
-      paintClock();
-      countdown = setInterval(() => {
-        remaining -= 1;
-        paintClock();
-        if (remaining <= 0) {
-          stopTimer();
-          gradeExam();
-        }
-      }, 1000);
+    deadline = !graded && mins > 0 ? Date.now() + mins * 60_000 : null;
+    if (deadline !== null) {
+      countdown = setInterval(updateClock, 1000);
+      updateClock();
     } else {
       clockEl.textContent = 'Untimed mode';
     }
   };
 
+  const updateClock = () => {
+    if (graded || deadline === null) return;
+    const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+    const s = String(remaining % 60).padStart(2, '0');
+    clockEl.textContent = `⏱ ${m}:${s}`;
+    if (!remaining) gradeExam();
+  };
+
   const gradeExam = () => {
+    if (graded) return;
+    graded = true;
     stopTimer();
+    submitBtn.disabled = true;
     let right = 0;
     missedPool = [];
     const byTopic = new Map();
     activeExam.forEach((q, qi) => {
       const card = questionsBox.querySelector(`[data-eq-index="${qi}"]`);
-      const ok = card?.querySelector('input:checked')?.dataset.eqCorrect === 'true';
+      const selected = answers.get(qi);
+      const ok = selected !== undefined && q.choices[selected]?.correct === true;
       if (card) {
         card.dataset.graded = ok ? 'right' : 'wrong';
+        for (const input of card.querySelectorAll('input[type="radio"]')) {
+          input.checked = Number(input.value) === selected;
+          input.disabled = true;
+        }
         const note = card.querySelector('[data-eq-explain]');
         if (note) note.hidden = false;
       }
@@ -997,11 +1110,26 @@ if (examApp && courseData?.examBank?.length) {
         ? courseData.examBank
         : courseData.examBank.filter((q) => q.topicId === scope)),
     ];
-    candidates.sort(() => Math.random() - 0.5);
-    renderExam(candidates.slice(0, count));
+    const limit = Math.min(count, candidates.length);
+    for (let index = 0; index < limit; index++) {
+      const selected = index + Math.floor(Math.random() * (candidates.length - index));
+      [candidates[index], candidates[selected]] = [candidates[selected], candidates[index]];
+    }
+    renderExam(candidates.slice(0, limit));
+  });
+  document.addEventListener('visibilitychange', updateClock);
+  questionsBox.addEventListener('change', (event) => {
+    updateClock();
+    const input = event.target;
+    if (graded || !input?.checked) return;
+    const card = input.closest('[data-eq-index]');
+    if (card) answers.set(Number(card.dataset.eqIndex), Number(input.value));
   });
   retryBtn?.addEventListener('click', () => renderExam([...missedPool]));
-  submitBtn?.addEventListener('click', gradeExam);
+  submitBtn?.addEventListener('click', () => {
+    updateClock();
+    gradeExam();
+  });
 }
 
 // --- 11. Bespoke Subject Workbench Renderer ---
