@@ -26,7 +26,7 @@ npm run build
 
 ## Releasing
 
-Releases are automatic: when a synced package has a version with no matching tag, the sync pushes `plugin-sdk-v<version>` or `anim-runtime-v<version>`, and the publish workflow runs the checks and publishes that package to npm with provenance.
+Source changes sync from the platform repository's `main` branch without publishing to npm. To release, manually run its **Public SDK sync** workflow and select `plugin-sdk` or `anim-runtime` for `publish`. After verification, it pushes the package's `plugin-sdk-v<version>` or `anim-runtime-v<version>` tag if that tag does not exist; this repository's **Publish** workflow then checks the tagged version and publishes to npm with provenance. Select `source-only` for a manual sync without publication.
 
 ## License
 
