@@ -1,10 +1,10 @@
 import {
+  FLAG_KEY_PATTERN,
   isNonEmptyString as isNonEmpty,
   isPlainObject as isObject,
-  isValidExtensionPath,
   isValidId,
+  PAGE_PATH_PATTERN,
   toValidationResult as toResult,
-  validateContributionAccess,
   validateEntryList as checkList,
 } from './validationHelpers.js';
 import type {
@@ -25,13 +25,26 @@ const STUDIO_SURFACES = ['problem', 'lesson'];
 const LANG_FAMILIES = ['web', 'script', 'systems', 'jvm', 'other'];
 const LANG_TONES = ['accent', 'good', 'team1', 'team2'];
 
+function validateContributionAccess(
+  { access, flag }: { access?: unknown; flag?: unknown },
+  label: string,
+  errors: string[],
+): void {
+  if (access !== undefined && access !== 'public' && access !== 'signed-in') {
+    errors.push(`${label} has invalid access`);
+  }
+  if (flag !== undefined && !isValidId(flag, FLAG_KEY_PATTERN)) {
+    errors.push(`${label} flag must be a lower_snake_case key`);
+  }
+}
+
 function validateAction(
   { path, run }: { path?: unknown; run?: unknown },
   label: string,
   errors: string[],
 ): void {
   if (path === undefined && run === undefined) errors.push(`${label} requires either path or run()`);
-  if (path !== undefined && !isValidExtensionPath(path)) {
+  if (path !== undefined && !isValidId(path, PAGE_PATH_PATTERN)) {
     errors.push(`${label} path must be a lowercase extension path such as "acme"`);
   }
   if (run !== undefined && typeof run !== 'function') errors.push(`${label} run must be a function`);
@@ -69,7 +82,7 @@ export function validateExtensionNavItem(spec: ExtensionNavItemSpec): Validation
     errors.push(`${label} requires a valid ID and label`);
   }
   if (!spec.icon) errors.push(`${label} requires an icon`);
-  if (!isValidExtensionPath(spec.path)) {
+  if (!isValidId(spec.path, PAGE_PATH_PATTERN)) {
     errors.push(`${label} requires a lowercase path such as "acme" or "acme/stats"`);
   }
   if (spec.section !== undefined && !NAV_SECTIONS.includes(spec.section)) {

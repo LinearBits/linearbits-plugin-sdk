@@ -4,12 +4,10 @@ import {
   FLAG_KEY_PATTERN,
   isNonEmptyString as nonempty,
   isPlainObject as object,
-  isValidExtensionPath,
   isValidId as validId,
+  PAGE_PATH_PATTERN,
   toValidationResult as result,
-  validateContributionAccess,
   validateEntryList as validateList,
-  validateOptionalFlag,
 } from './validationHelpers.js';
 import type {
   AdminModuleExtensionSpec,
@@ -46,6 +44,12 @@ const PANEL_TIERS = ['narrow', 'standard', 'wide', 'board'];
 const ADMIN_GROUPS = ['Content', 'Operations', 'Customers', 'Insights', 'Settings', 'Platform'];
 const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
 const JUDGE_LANGUAGES = new Set(['go', 'golang', 'python', 'python3', 'py', 'java']);
+
+function validateOptionalFlag(flag: unknown, label: string, errors: string[]): void {
+  if (flag !== undefined && !validId(flag, FLAG_KEY_PATTERN)) {
+    errors.push(`${label} flag must be a lower_snake_case key`);
+  }
+}
 
 export function validateProblemAnimation(spec: ProblemAnimationExtensionSpec): ValidationResult {
   if (!object(spec) || !object(spec.meta)) return result(['problem animation requires meta']);
@@ -198,10 +202,13 @@ export function validateExtensionPage(spec: ExtensionPageSpec): ValidationResult
   const errors: string[] = [];
   if (!validId(spec.id) || !nonempty(spec.title))
     errors.push(`${label} requires a valid ID and title`);
-  if (!isValidExtensionPath(spec.path)) {
+  if (!validId(spec.path, PAGE_PATH_PATTERN)) {
     errors.push(`${label} requires a lowercase path such as "acme" or "acme/stats"`);
   }
-  validateContributionAccess(spec, label, errors);
+  if (spec.access !== undefined && spec.access !== 'public' && spec.access !== 'signed-in') {
+    errors.push(`${label} has invalid access`);
+  }
+  validateOptionalFlag(spec.flag, label, errors);
   if (typeof spec.load !== 'function') errors.push(`${label} requires load()`);
   return result(errors);
 }
