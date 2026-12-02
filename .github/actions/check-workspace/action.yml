@@ -1,0 +1,13 @@
+name: Check SDK workspace
+description: Install and verify the SDK workspace before accepting or publishing changes.
+runs:
+  using: composite
+  steps:
+    - run: npm ci
+      shell: bash
+    - run: npm run typecheck
+      shell: bash
+    - run: npm test
+      shell: bash
+    - run: npm run build
+      shell: bash

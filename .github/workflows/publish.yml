@@ -16,10 +16,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           registry-url: https://registry.npmjs.org
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
+      - uses: ./.github/actions/check-workspace
       - name: Resolve package from tag
         id: pkg
         run: |
