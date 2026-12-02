@@ -18,6 +18,23 @@ describe('ArrayRow', () => {
     expect(count(html, 'class="arow-cell')).toBe(3);
   });
 
+  it('keeps pointer order, placement and trailing arrows at the right edge', () => {
+    const html = renderToStaticMarkup(
+      <ArrayRow
+        values={[10, 20]}
+        pointers={[
+          { i: 1, label: 'below' },
+          { i: -1, label: 'hidden pointer', place: 'above' },
+          { i: 1, label: 'long above label', place: 'above' },
+          { i: 1, label: 'next', place: 'above' },
+        ]}
+      />,
+    );
+    expect(html).toContain('long above label ▼</span><span class="arow-ptr ptr-accent above">next ▼');
+    expect(html).toContain('class="arow-ptr ptr-accent below">below ▲');
+    expect(html).not.toContain('hidden pointer');
+  });
+
   it('wraps a long row onto lines of three grid rows each, or one without bands', () => {
     const values = Array.from({ length: 40 }, (_, i) => i);
     const banded = renderToStaticMarkup(<ArrayRow values={values} />);

@@ -92,7 +92,7 @@ const EMPTY_POINTERS: ArrayPointer[] = [];
 export const ArrayRow = memo(function ArrayRow({
   values,
   cellTone,
-  pointers = [],
+  pointers = EMPTY_POINTERS,
   windowRange,
   label,
   cellSize,
@@ -100,8 +100,19 @@ export const ArrayRow = memo(function ArrayRow({
 }: ArrayRowProps) {
   const fid = useId();
   const n = values.length;
-  const above = pointers.filter((p) => p.place === 'above' && p.i >= 0);
-  const below = pointers.filter((p) => p.place !== 'above' && p.i >= 0);
+  const pointersByBand = {
+    above: new Map<number, ArrayPointer[]>(),
+    below: new Map<number, ArrayPointer[]>(),
+  };
+  let longestMarker = 0;
+  pointers.forEach((pointer) => {
+    longestMarker = Math.max(longestMarker, markerCh(pointer));
+    if (!(pointer.i >= 0)) return;
+    const band = pointersByBand[pointer.place === 'above' ? 'above' : 'below'];
+    const markers = band.get(pointer.i);
+    if (markers) markers.push(pointer);
+    else band.set(pointer.i, [pointer]);
+  });
   const cell = cellSize != null ? `${cellSize}px` : 'var(--viz-arow-cell, 34px)';
   // Long values (intervals, times, big numbers) widen every column to the
   // longest one instead of spilling into the neighbouring cells. `ch` resolves
@@ -120,7 +131,7 @@ export const ArrayRow = memo(function ArrayRow({
   // The row must be at least as wide as its widest pointer label — an edge
   // label runs across the neighbouring cells, but never past the row's end (a
   // lone cell has to hold it alone).
-  const labelFloor = n > 0 ? Math.max(0, ...pointers.map(markerCh)) / n : 0;
+  const labelFloor = n > 0 ? longestMarker / n : 0;
   const cellPx = cellSize ?? 34;
   const colPx = Math.max(cellPx, widest * ROW_CH_PX + 10) + ROW_GAP_PX;
   const lineCap = Math.max(4, Math.min(WRAP_LINE, Math.floor(LINE_PX / colPx)));
@@ -138,50 +149,31 @@ export const ArrayRow = memo(function ArrayRow({
         ? { gridRow: Math.floor(i / perLine) * 3 + band + 1, gridColumn: (i % perLine) + 1 }
         : { gridRow: Math.floor(i / perLine) + 1, gridColumn: (i % perLine) + 1 };
 
-  const aboveByCol = new Map<number, ArrayPointer[]>();
-  for (let i = 0; i < above.length; i++) {
-    const p = above[i]!;
-    const arr = aboveByCol.get(p.i);
-    if (arr) arr.push(p);
-    else aboveByCol.set(p.i, [p]);
-  }
-  const belowByCol = new Map<number, ArrayPointer[]>();
-  for (let i = 0; i < below.length; i++) {
-    const p = below[i]!;
-    const arr = belowByCol.get(p.i);
-    if (arr) arr.push(p);
-    else belowByCol.set(p.i, [p]);
-  }
-
-  const marksFor = (byCol: Map<number, ArrayPointer[]>, i: number) =>
-    byCol.get(i) ?? EMPTY_POINTERS;
-
-  // A long label in a line's last column ends at its cell's right edge.
-  const endAligned = (byCol: Map<number, ArrayPointer[]>, i: number) =>
-    i % perLine !== 0 &&
-    (i % perLine === perLine - 1 || i === n - 1) &&
-    marksFor(byCol, i).some((p) => markerCh(p) * ROW_CH_PX > cellPx);
-  const slotStyle = (
-    byCol: Map<number, ArrayPointer[]>,
-    i: number,
-    band: 0 | 2,
-  ): CSSProperties | undefined => {
-    const edge = i % perLine === 0 ? FIRST_SLOT : endAligned(byCol, i) ? LAST_SLOT_LONG : undefined;
-    const at = place(i, band);
-    return edge && at ? { ...at, ...edge } : (edge ?? at);
-  };
+  const renderPointerBand = (position: 'above' | 'below') =>
+    values.map((_, i) => {
+      const markers = pointersByBand[position].get(i) ?? EMPTY_POINTERS;
+      const column = i % perLine;
+      // A long label in a line's last column ends at its cell's right edge.
+      const trailing =
+        column !== 0 &&
+        (column === perLine - 1 || i === n - 1) &&
+        markers.some((p) => markerCh(p) * ROW_CH_PX > cellPx);
+      const edge = column === 0 ? FIRST_SLOT : trailing ? LAST_SLOT_LONG : undefined;
+      const at = place(i, position === 'above' ? 0 : 2);
+      const style = edge && at ? { ...at, ...edge } : (edge ?? at);
+      return (
+        <div key={`${position[0]}${i}`} className={`arow-slot ${position}`} style={style}>
+          {markers.map((p, k) => (
+            <Marker key={k} p={p} trailing={trailing} />
+          ))}
+        </div>
+      );
+    });
   const keys = flipKeys(values, fid);
 
   return (
     <div className="arow" style={{ gridTemplateColumns: cols, ...ROW_FONT }}>
-      {pointerSpace &&
-        values.map((_, i) => (
-          <div key={`a${i}`} className="arow-slot above" style={slotStyle(aboveByCol, i, 0)}>
-            {marksFor(aboveByCol, i).map((p, k) => (
-              <Marker key={k} p={p} trailing={endAligned(aboveByCol, i)} />
-            ))}
-          </div>
-        ))}
+      {pointerSpace && renderPointerBand('above')}
       {values.map((v, i) => {
         const inWin = windowRange && i >= windowRange[0] && i <= windowRange[1];
         return (
@@ -196,14 +188,7 @@ export const ArrayRow = memo(function ArrayRow({
           </div>
         );
       })}
-      {pointerSpace &&
-        values.map((_, i) => (
-          <div key={`b${i}`} className="arow-slot below" style={slotStyle(belowByCol, i, 2)}>
-            {marksFor(belowByCol, i).map((p, k) => (
-              <Marker key={k} p={p} trailing={endAligned(belowByCol, i)} />
-            ))}
-          </div>
-        ))}
+      {pointerSpace && renderPointerBand('below')}
     </div>
   );
 });
