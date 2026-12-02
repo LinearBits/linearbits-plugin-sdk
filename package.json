@@ -2,6 +2,7 @@
   "name": "linearbits-plugin-sdk-workspace",
   "private": true,
   "license": "MIT",
+  "author": "Ahmed Abdelmaaboud",
   "workspaces": [
     "packages/anim-runtime",
     "packages/plugin-sdk"
