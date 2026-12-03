@@ -1240,7 +1240,7 @@
       return {
         metrics: [
           { label: 'Final Slice Header', value: `len=${len}, cap=${cap}`, sub: `Slack slots: ${cap - len}` },
-          { label: 'Backing Reallocations', value: `${allocs} allocs`, sub: allocs <= 1 ? 'Zero growth copies (pre-sized!)' : `${copied} elements copied` },
+          { label: 'Backing Reallocations', value: `${allocs} allocs`, sub: copied === 0 ? 'No elements copied' : `${copied} ${copied === 1 ? 'element' : 'elements'} copied` },
           { label: 'Slice Aliasing Risk', value: cap > len ? 'High (shared spare cap)' : 'Safe (next append allocates)', sub: 'Use s[:len:len] full-slice expr to isolate' },
         ],
         bars: [
