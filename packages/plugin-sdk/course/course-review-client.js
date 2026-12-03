@@ -1187,19 +1187,19 @@
       const readQps = Math.round((dau * readsPerUser) / 86400);
       const peakReadQps = readQps * 3;
       const writeQps = Math.round((dau * writesPerUser) / 86400);
-      const dailyTb = ((dau * writesPerUser * payloadKb) / (1024 * 1024 * 1024)).toFixed(2);
-      const yearlyTb = (Number(dailyTb) * 365).toFixed(1);
+      const dailyTb = (dau * writesPerUser * payloadKb) / (1024 * 1024 * 1024);
+      const yearlyTb = dailyTb * 365;
       return {
         metrics: [
           { label: 'Avg / Peak Read QPS', value: `${readQps.toLocaleString()} / ${peakReadQps.toLocaleString()}`, sub: 'Read:Write = ' + Math.round(readsPerUser / Math.max(1, writesPerUser)) + ':1' },
           { label: 'Avg Write QPS', value: `${writeQps.toLocaleString()} writes/s`, sub: writeQps > 5000 ? 'Partition/shard writes' : 'Single primary viable' },
-          { label: 'New Storage / Year', value: `${yearlyTb} TB/yr`, sub: `${dailyTb} TB/day raw` },
-          { label: '20% Hot Cache RAM', value: `${Math.max(1, Math.round(Number(dailyTb) * 1024 * 0.2))} GB`, sub: '80/20 Pareto working set' },
+          { label: 'New Storage / Year', value: `${yearlyTb.toFixed(1)} TB/yr`, sub: `${dailyTb > 0 && dailyTb < 0.01 ? dailyTb.toPrecision(2) : dailyTb.toFixed(2)} TB/day raw` },
+          { label: '20% Hot Cache RAM', value: `${Math.max(1, Math.round(dailyTb * 1024 * 0.2))} GB`, sub: '80/20 Pareto working set' },
         ],
         bars: [
           { label: 'Read QPS load', ratio: Math.min(1, peakReadQps / 200000), ok: peakReadQps < 80000 },
           { label: 'Write QPS load', ratio: Math.min(1, writeQps / 30000), ok: writeQps < 10000 },
-          { label: 'Annual storage', ratio: Math.min(1, Number(yearlyTb) / 500), ok: Number(yearlyTb) < 200 },
+          { label: 'Annual storage', ratio: Math.min(1, yearlyTb / 500), ok: yearlyTb < 200 },
         ],
       };
     },
