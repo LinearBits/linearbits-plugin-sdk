@@ -5,9 +5,9 @@ import {
   formatAnkiTsv,
   formatCheatSheetMarkdown,
   formatGlossaryMarkdown,
-} from '../course-study-compiler.mjs';
-import { buildStudySuitePages } from '../course-study-pages.mjs';
-import { reviewPages } from '../course-review-site.mjs';
+} from '../course/course-study-compiler.mjs';
+import { buildStudySuitePages } from '../course/course-study-pages.mjs';
+import { reviewPages } from '../course/course-review-site.mjs';
 
 const sampleToolkit = defineCourseToolkit({
   schema: 1,

@@ -133,7 +133,7 @@ describe('withCourseLessonStudy', () => {
   });
 
   it("keeps a lesson's own book in courseTrackPages without duplicating games", async () => {
-    const { courseTrackPages } = await import('../course-track-review.mjs');
+    const { courseTrackPages } = await import('../course/course-track-review.mjs');
     const render = (lessonGames: Record<string, string>) =>
       courseTrackPages({
         track: {
@@ -182,7 +182,7 @@ describe('withCourseLessonStudy', () => {
   });
 
   it('renders lessonStudy animation and doodles in standalone courseTrackPages', async () => {
-    const { courseTrackPages } = await import('../course-track-review.mjs');
+    const { courseTrackPages } = await import('../course/course-track-review.mjs');
     const pages = courseTrackPages({
       track: { id: 'demo-track', title: 'Demo Track', summary: 'Summary', categoryIds: ['cat-1'] },
       categories: [{ id: 'cat-1', title: 'Cat 1', summary: 'Cat', sources: [{ courseId: 'c1' }] }],

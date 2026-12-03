@@ -1,4 +1,4 @@
-// GENERATED FROM course-client/*.js — run `npm run build:client` after editing modules.
+// GENERATED FROM course/client/*.js — run `npm run build:client` after editing modules.
 (() => {
   'use strict';
 

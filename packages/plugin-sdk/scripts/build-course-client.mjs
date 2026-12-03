@@ -3,8 +3,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const sdkRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const partsDir = join(sdkRoot, 'course-client');
-const outFile = join(sdkRoot, 'course-review-client.js');
+const partsDir = join(sdkRoot, 'course', 'client');
+const outFile = join(sdkRoot, 'course', 'course-review-client.js');
 
 export function assembleCourseReviewClient() {
   const files = readdirSync(partsDir)
@@ -20,7 +20,7 @@ export function assembleCourseReviewClient() {
   });
 
   return [
-    '// GENERATED FROM course-client/*.js — run `npm run build:client` after editing modules.',
+    '// GENERATED FROM course/client/*.js — run `npm run build:client` after editing modules.',
     '(() => {',
     "  'use strict';",
     '',
@@ -38,12 +38,12 @@ if (isMain) {
   if (process.argv.includes('--check')) {
     const current = readFileSync(outFile, 'utf8');
     if (current !== next) {
-      console.error('course-review-client.js is out of sync with course-client/*.js. Run npm run build:client.');
+      console.error('course/course-review-client.js is out of sync with course/client/*.js. Run npm run build:client.');
       process.exit(1);
     }
-    console.log('✓ course-review-client.js matches course-client/*.js');
+    console.log('✓ course/course-review-client.js matches course/client/*.js');
   } else {
     writeFileSync(outFile, next, 'utf8');
-    console.log('✓ built course-review-client.js');
+    console.log('✓ built course/course-review-client.js');
   }
 }

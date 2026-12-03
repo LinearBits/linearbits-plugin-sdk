@@ -75,12 +75,12 @@ export function withChapterCheckpoints(
               questions: checkpoint.questions.map((question) => ({
                 id: question.id,
                 prompt: question.prompt,
-                ...(question.explain !== undefined ? { explain: question.explain } : {}),
                 choices: question.choices.map((choice, index) => ({
                   id: `${question.id}-${index + 1}`,
                   label: choice.label,
                   correct: Boolean(choice.correct),
                 })),
+                ...(question.explain !== undefined ? { explain: question.explain } : {}),
               })),
             },
           ],

@@ -10,7 +10,7 @@ import {
   formatAnkiTsv,
 } from './course-study-compiler.mjs';
 import { runCoursePackCli } from './course-cli.mjs';
-import { assembleCourseReviewClient } from './scripts/build-course-client.mjs';
+import { assembleCourseReviewClient } from '../scripts/build-course-client.mjs';
 
 test('Anki keeps code syntax literal when importing flashcards as HTML', () => {
   const tsv = formatAnkiTsv({
