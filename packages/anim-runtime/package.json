@@ -54,6 +54,11 @@
       "types": "./dist/core/retainedBytes.d.ts",
       "import": "./dist/core/retainedBytes.js"
     },
+    "./loader": {
+      "linearbits-source": "./src/loader.ts",
+      "types": "./dist/loader.d.ts",
+      "import": "./dist/loader.js"
+    },
     "./board": {
       "linearbits-source": "./src/board/index.ts",
       "types": "./dist/board/index.d.ts",

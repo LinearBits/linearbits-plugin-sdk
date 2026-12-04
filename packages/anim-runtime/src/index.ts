@@ -4,6 +4,7 @@
 export * from './core/types';
 export * from './core/usePlayer';
 export * from './core/effectTypes';
+export type { AnimationMeta, ProblemMeta } from './loader';
 
 // Boards
 export * from './board';
