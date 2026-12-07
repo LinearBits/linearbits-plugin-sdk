@@ -2,6 +2,10 @@
   "name": "linearbits-plugin-sdk-workspace",
   "private": true,
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LinearBits/linearbits-plugin-sdk.git"
+  },
   "author": "Ahmed Abdelmaaboud",
   "workspaces": [
     "packages/anim-runtime",
