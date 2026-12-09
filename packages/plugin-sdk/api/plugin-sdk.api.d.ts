@@ -1632,17 +1632,28 @@ export interface LinearPadPluginPack {
     backendModule?: string;
     problems?: readonly ProblemAnimationExtensionSpec[];
     variants?: readonly ProblemVariantSpec[];
-    panels?: readonly PanelExtensionSpec[];
-    featureFlags?: readonly FeatureFlagExtensionSpec[];
-    settingsTabs?: readonly SettingsTabExtensionSpec[];
-    adminModules?: readonly AdminModuleExtensionSpec[];
     languages?: readonly LanguageAdapterSpec[];
+    /** @deprecated Prefer `@linearbits/sdk` `defineModule` for platform UI extensions; keep `@linearbits/plugin-sdk` for course packs. */
+    panels?: readonly PanelExtensionSpec[];
+    /** @deprecated Prefer `@linearbits/sdk` `defineModule` for platform UI extensions. */
+    featureFlags?: readonly FeatureFlagExtensionSpec[];
+    /** @deprecated Prefer `@linearbits/sdk` `defineModule` for platform UI extensions. */
+    settingsTabs?: readonly SettingsTabExtensionSpec[];
+    /** @deprecated Prefer `@linearbits/sdk` `defineModule` for platform UI extensions. */
+    adminModules?: readonly AdminModuleExtensionSpec[];
+    /** @deprecated Prefer `@linearbits/sdk` `defineModule` for platform UI extensions. */
     pages?: readonly ExtensionPageSpec[];
+    /** @deprecated Prefer `@linearbits/sdk` `defineModule` for platform UI extensions. */
     hooks?: readonly ExtensionHookSpec[];
+    /** @deprecated Prefer `@linearbits/sdk` `defineModule` for platform UI extensions. */
     navItems?: readonly ExtensionNavItemSpec[];
+    /** @deprecated Prefer `@linearbits/sdk` `defineModule` for platform UI extensions. */
     commands?: readonly ExtensionCommandSpec[];
+    /** @deprecated Prefer `@linearbits/sdk` `defineModule` for platform UI extensions. */
     searchProviders?: readonly ExtensionSearchProviderSpec[];
+    /** @deprecated Prefer `@linearbits/sdk` `defineModule` for platform UI extensions. */
     studioActions?: readonly ExtensionStudioActionSpec[];
+    /** @deprecated Prefer `@linearbits/sdk` `defineModule` for platform UI extensions. */
     shortcuts?: readonly ExtensionShortcutSpec[];
 }
 export interface ValidationResult {

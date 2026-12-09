@@ -36,9 +36,12 @@ export function NaryTreeBoard({
   const n = nodes.length;
   const x = new Array<number>(n).fill(0);
   const depth = new Array<number>(n).fill(0);
+  const visited = new Set<number>();
   let leafCursor = 0;
 
   const place = (i: number, d: number) => {
+    if (i < 0 || i >= n || visited.has(i)) return;
+    visited.add(i);
     depth[i] = d;
     const kids = nodes[i]?.children ?? [];
     if (kids.length === 0) {
@@ -54,7 +57,11 @@ export function NaryTreeBoard({
   if (n > 0) place(0, 0);
 
   const pad = nodeRadius + 10;
-  const maxDepth = Math.max(0, ...depth);
+  let maxDepth = 0;
+  for (let i = 0; i < depth.length; i++) {
+    const d = depth[i] ?? 0;
+    if (d > maxDepth) maxDepth = d;
+  }
   const width = Math.max(1, leafCursor) * gapX + pad * 2 - gapX + 2 * nodeRadius;
   const height = (maxDepth + 1) * gapY + pad;
   const px = (i: number) => pad + (x[i] ?? 0) * gapX;

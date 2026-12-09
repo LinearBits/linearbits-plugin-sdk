@@ -201,4 +201,16 @@ describe('graphLayout helpers', () => {
       [270, 100],
     ]);
   });
+
+  it('isolates marker defs and keyframe ids across multiple GraphBoard instances', () => {
+    const html = renderToStaticMarkup(
+      <div>
+        <GraphBoard adj={[[1], []]} pos={[[20, 20], [80, 20]]} nodeClass={() => 'n'} directed />
+        <GraphBoard adj={[[1], []]} pos={[[20, 20], [80, 20]]} nodeClass={() => 'n'} directed />
+      </div>,
+    );
+    const markerIds = [...html.matchAll(/<marker id="([^"]+)"/g)].map((m) => m[1]);
+    expect(markerIds.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(markerIds).size).toBe(markerIds.length);
+  });
 });

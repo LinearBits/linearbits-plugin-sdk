@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { NaryTreeBoard } from './NaryTreeBoard';
 import { TreeBoard } from './TreeBoard';
 
 function nodeX(tree: (number | null)[], value: number): number {
@@ -16,5 +17,20 @@ describe('TreeBoard', () => {
     const after = nodeX([10, null, 7], 7);
     expect(before).toBeGreaterThan(0);
     expect(before).toBe(after);
+  });
+
+  it('guards NaryTreeBoard against cycles in children indices', () => {
+    const html = renderToStaticMarkup(
+      <NaryTreeBoard
+        nodes={[
+          { label: '0', children: [1] },
+          { label: '1', children: [0] },
+        ]}
+        nodeClass={() => 'node'}
+      />,
+    );
+    expect(html).toContain('<svg');
+    expect(html).toContain('>0<');
+    expect(html).toContain('>1<');
   });
 });

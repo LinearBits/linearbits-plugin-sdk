@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactElement } from 'react';
+import { useId, type CSSProperties, type ReactElement } from 'react';
 
 export type NodeBadgeTone = 'accent' | 'good' | 'warn' | 'muted' | 'clash' | 'info';
 
@@ -116,6 +116,14 @@ export function GraphBoard({
   style,
   className = '',
 }: GraphBoardProps) {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const arrowId = `gb-arrow-${uid}`;
+  const arrowHotId = `gb-arrow-hot-${uid}`;
+  const arrowGoodId = `gb-arrow-good-${uid}`;
+  const arrowClashId = `gb-arrow-clash-${uid}`;
+  const edgeGlowId = `gb-edge-glow-${uid}`;
+  const nodeHaloGlowId = `gb-node-halo-glow-${uid}`;
+  const haloAnimName = `gbHaloBreathe-${uid}`;
   // Pre-index existing directed edges to detect bidirectional pairs (u -> v and v -> u)
   const edgeSet = new Set<string>();
   for (let v = 0; v < adj.length; v++) {
@@ -182,11 +190,11 @@ export function GraphBoard({
       const markerId = directed
         ? hot
           ? tone === 'clash'
-            ? 'url(#gb-arrow-clash)'
+            ? `url(#${arrowClashId})`
             : tone === 'good'
-              ? 'url(#gb-arrow-good)'
-              : 'url(#gb-arrow-hot)'
-          : 'url(#gb-arrow)'
+              ? `url(#${arrowGoodId})`
+              : `url(#${arrowHotId})`
+          : `url(#${arrowId})`
         : undefined;
 
       // Coordinate calculations
@@ -280,7 +288,7 @@ export function GraphBoard({
             markerEnd={markerId}
             style={{
               transition: 'stroke 0.25s ease, stroke-width 0.25s ease, stroke-opacity 0.25s ease',
-              filter: hot ? 'url(#gb-edge-glow)' : undefined,
+              filter: hot ? `url(#${edgeGlowId})` : undefined,
             }}
           />
           {/* Animated Energy Pulse Stream when Hot */}
@@ -358,7 +366,7 @@ export function GraphBoard({
       <defs>
         {/* Aerodynamic Arrowhead Markers */}
         <marker
-          id="gb-arrow"
+          id={arrowId}
           viewBox="0 0 10 10"
           refX="7.5"
           refY="5"
@@ -369,7 +377,7 @@ export function GraphBoard({
           <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--edge, #6b7280)" />
         </marker>
         <marker
-          id="gb-arrow-hot"
+          id={arrowHotId}
           viewBox="0 0 10 10"
           refX="7.5"
           refY="5"
@@ -380,7 +388,7 @@ export function GraphBoard({
           <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent, #6366f1)" />
         </marker>
         <marker
-          id="gb-arrow-good"
+          id={arrowGoodId}
           viewBox="0 0 10 10"
           refX="7.5"
           refY="5"
@@ -391,7 +399,7 @@ export function GraphBoard({
           <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--good, #10b981)" />
         </marker>
         <marker
-          id="gb-arrow-clash"
+          id={arrowClashId}
           viewBox="0 0 10 10"
           refX="7.5"
           refY="5"
@@ -403,14 +411,14 @@ export function GraphBoard({
         </marker>
 
         {/* Glow Filters for Neon Aesthetic */}
-        <filter id="gb-edge-glow" x="-20%" y="-20%" width="140%" height="140%">
+        <filter id={edgeGlowId} x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="2.5" result="blur" />
           <feMerge>
             <feMergeNode in="blur" />
             <feMergeNode in="SourceGraphic" />
           </feMerge>
         </filter>
-        <filter id="gb-node-halo-glow" x="-30%" y="-30%" width="160%" height="160%">
+        <filter id={nodeHaloGlowId} x="-30%" y="-30%" width="160%" height="160%">
           <feGaussianBlur stdDeviation="3.5" result="haloBlur" />
           <feMerge>
             <feMergeNode in="haloBlur" />
@@ -424,7 +432,7 @@ export function GraphBoard({
             0% { stroke-dashoffset: 40; }
             100% { stroke-dashoffset: 0; }
           }
-          @keyframes gbHaloBreathe {
+          @keyframes ${haloAnimName} {
             0%, 100% { r: ${nodeRadius + 4}px; opacity: 0.85; stroke-width: 2.5px; }
             50% { r: ${nodeRadius + 7}px; opacity: 0.35; stroke-width: 1.5px; }
           }
@@ -433,7 +441,6 @@ export function GraphBoard({
             pointer-events: none;
           }
           .graph-node-halo {
-            animation: gbHaloBreathe 1.8s ease-in-out infinite;
             pointer-events: none;
           }
           @media (prefers-reduced-motion: reduce) {
@@ -506,9 +513,10 @@ export function GraphBoard({
                 cy={p[1]}
                 r={nodeRadius + 4}
                 className="graph-node-halo"
+                style={{ animation: `${haloAnimName} 1.8s ease-in-out infinite` }}
                 fill="none"
                 stroke={haloStroke}
-                filter="url(#gb-node-halo-glow)"
+                filter={`url(#${nodeHaloGlowId})`}
               />
             )}
 
