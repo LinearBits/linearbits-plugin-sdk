@@ -1,10 +1,10 @@
-# Contributing to LinearBits Plugin SDK
+# Contributing to LinearBits Runtime
 
-Thank you for helping improve `@linearbits/plugin-sdk` and `@linearbits/runtime`.
+Thank you for helping improve `@linearbits/runtime`.
 
 ## How changes land
 
-`packages/` is mirrored from the main LinearBits platform repository. Pull requests and issues are welcome here; accepted package changes are applied upstream and arrive in the next sync (which also rewrites internal package names to the `@linearbits` scope). Changes to root files (workflows, documentation, and the workspace `package.json`) live directly in this repository.
+`packages/` is mirrored from the main LinearBits platform repository. Pull requests and issues are welcome here; accepted package changes are applied upstream and arrive in the next sync (which also rewrites the internal package name to the `@linearbits` scope). Changes to root files (workflows, documentation, and the workspace `package.json`) live directly in this repository.
 
 ## Propose a change
 

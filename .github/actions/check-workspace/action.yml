@@ -1,5 +1,5 @@
-name: Check SDK workspace
-description: Install and verify the SDK workspace before accepting or publishing changes.
+name: Check runtime workspace
+description: Install and verify the runtime workspace before accepting or publishing changes.
 runs:
   using: composite
   steps:
