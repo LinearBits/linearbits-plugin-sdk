@@ -19,6 +19,6 @@
     "build": "npm run build --workspaces --if-present"
   },
   "devDependencies": {
-    "happy-dom": "^20.14.5"
+    "happy-dom": "^21.0.4"
   }
 }
