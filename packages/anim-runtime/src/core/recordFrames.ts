@@ -8,7 +8,7 @@ function assertActiveRecordingFits(frames: readonly Frame<any>[]): void {
   const count = Math.min(frames.length, MAX_EFFECT_FRAMES);
   let bytes = count * 8;
   for (let i = 0; i < count; i += 1) {
-    if (bytes > MAX_ACTIVE_RECORDING_BYTES) {
+    if (bytes >= MAX_ACTIVE_RECORDING_BYTES) {
       throw new Error('The preview exceeds the 64 MiB memory limit. Reduce the input size.');
     }
     // Each frame is cloned before playback, so a recorder that reuses one object
